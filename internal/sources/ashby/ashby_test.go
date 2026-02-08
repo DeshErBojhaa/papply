@@ -26,15 +26,15 @@ func newResponse(status int, body string) *http.Response {
 
 func TestSourceID(t *testing.T) {
 	item := job{JobURL: "https://jobs/1"}
-	if got := sourceID(item); got != "https://jobs/1" {
+	if got := sourceID(&item); got != "https://jobs/1" {
 		t.Fatalf("unexpected source id: %q", got)
 	}
 	item = job{ApplyURL: "https://apply/1"}
-	if got := sourceID(item); got != "https://apply/1" {
+	if got := sourceID(&item); got != "https://apply/1" {
 		t.Fatalf("unexpected source id: %q", got)
 	}
 	item = job{Title: "Engineer", Location: "NYC"}
-	if got := sourceID(item); got != "Engineer:NYC" {
+	if got := sourceID(&item); got != "Engineer:NYC" {
 		t.Fatalf("unexpected source id: %q", got)
 	}
 }

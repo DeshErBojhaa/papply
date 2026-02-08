@@ -14,8 +14,8 @@ import (
 const apiBase = "https://api.ashbyhq.com/posting-api/job-board"
 
 type JobBoard struct {
-	Name         string
-	CompanyName  string
+	Name        string
+	CompanyName string
 }
 
 type Client struct {
@@ -40,17 +40,17 @@ type response struct {
 }
 
 type job struct {
-	Title           string  `json:"title"`
-	Location        string  `json:"location"`
-	IsRemote        bool    `json:"isRemote"`
-	Department      string  `json:"department"`
-	Team            string  `json:"team"`
-	EmploymentType  string  `json:"employmentType"`
-	Description     string  `json:"description"`
+	Title            string `json:"title"`
+	Location         string `json:"location"`
+	IsRemote         bool   `json:"isRemote"`
+	Department       string `json:"department"`
+	Team             string `json:"team"`
+	EmploymentType   string `json:"employmentType"`
+	Description      string `json:"description"`
 	DescriptionPlain string `json:"descriptionPlain"`
-	JobURL          string  `json:"jobUrl"`
-	ApplyURL        string  `json:"applyUrl"`
-	PublishedAt     string  `json:"publishedAt"`
+	JobURL           string `json:"jobUrl"`
+	ApplyURL         string `json:"applyUrl"`
+	PublishedAt      string `json:"publishedAt"`
 }
 
 func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
@@ -61,7 +61,7 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	var all []models.Job
 	for _, board := range c.Boards {
 		url := fmt.Sprintf("%s/%s?includeCompensation=false", apiBase, board.Name)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +89,8 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 			company = board.Name
 		}
 
-		for _, item := range payload.Jobs {
+		for i := range payload.Jobs {
+			item := &payload.Jobs[i]
 			desc := item.DescriptionPlain
 			if desc == "" {
 				desc = item.Description
@@ -119,7 +120,10 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	return all, nil
 }
 
-func sourceID(item job) string {
+func sourceID(item *job) string {
+	if item == nil {
+		return ""
+	}
 	if item.JobURL != "" {
 		return item.JobURL
 	}
