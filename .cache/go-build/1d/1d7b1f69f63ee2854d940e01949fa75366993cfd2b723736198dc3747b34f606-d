@@ -1,0 +1,8 @@
+./crawler.go
+./errors.go
+./normalize.go
+./required_phrases.go
+./crawler_test.go
+./errors_test.go
+./normalize_test.go
+./required_phrases_test.go

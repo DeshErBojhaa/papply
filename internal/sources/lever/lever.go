@@ -35,15 +35,15 @@ func (c *Client) Name() string {
 }
 
 type posting struct {
-	ID              string    `json:"id"`
-	Text            string    `json:"text"`
-	Description     string    `json:"description"`
-	DescriptionPlain string   `json:"descriptionPlain"`
-	HostedURL       string    `json:"hostedUrl"`
-	ApplyURL        string    `json:"applyUrl"`
-	CreatedAt       int64     `json:"createdAt"`
-	Categories      categories `json:"categories"`
-	Tags            []string  `json:"tags"`
+	ID               string     `json:"id"`
+	Text             string     `json:"text"`
+	Description      string     `json:"description"`
+	DescriptionPlain string     `json:"descriptionPlain"`
+	HostedURL        string     `json:"hostedUrl"`
+	ApplyURL         string     `json:"applyUrl"`
+	CreatedAt        int64      `json:"createdAt"`
+	Categories       categories `json:"categories"`
+	Tags             []string   `json:"tags"`
 }
 
 type categories struct {
@@ -61,7 +61,7 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	var all []models.Job
 	for _, site := range c.Sites {
 		url := fmt.Sprintf("%s/%s?mode=json", apiBase, site.Slug)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +89,8 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 			company = site.Slug
 		}
 
-		for _, item := range postings {
+		for i := range postings {
+			item := &postings[i]
 			desc := item.DescriptionPlain
 			if desc == "" {
 				desc = item.Description
