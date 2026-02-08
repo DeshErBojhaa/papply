@@ -74,7 +74,10 @@ func TestClientFetch_NoBoards(t *testing.T) {
 }
 
 func TestClientFetch_Success(t *testing.T) {
-	payload := `{"jobs":[{"id":123,"title":"Engineer","location":{"name":"Remote"},"absolute_url":"https://example.com/jobs/123","updated_at":"2024-01-02T03:04:05Z","content":"desc"},{"id":456,"title":"Designer","location":{"name":""},"offices":[{"name":"NYC"},{"location":"Berlin"}],"absolute_url":"https://example.com/jobs/456","updated_at":"bad time","content":"more"}]}`
+	payloads := map[string]string{
+		"/v1/boards/acme/jobs": `{"jobs":[{"id":101,"title":"Senior Software Engineer","location":{"name":"Remote - North America"},"absolute_url":"https://boards.greenhouse.io/acme/jobs/101","updated_at":"2024-01-02T03:04:05Z","content":"<p>Build systems</p>","departments":[{"name":"Engineering"}],"offices":[{"name":"Remote"}]},{"id":102,"title":"Product Designer","location":{"name":""},"offices":[{"name":"New York, NY"},{"location":"Berlin, DE"}],"absolute_url":"https://boards.greenhouse.io/acme/jobs/102","updated_at":"bad time","content":"<p>Design things</p>"}]}`,
+		"/v1/boards/beta/jobs": `{"jobs":[{"id":201,"title":"Data Engineer","location":{"name":"Toronto, ON"},"absolute_url":"https://boards.greenhouse.io/beta/jobs/201","updated_at":"2024-02-10T11:12:13Z","content":"<p>Data stack</p>","departments":[{"name":"Data"}],"offices":[{"location":"Toronto"}]}]}`,
+	}
 	client := NewClient(&http.Client{Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
 		if req.Method != http.MethodGet {
 			return nil, errors.New("unexpected method")
@@ -82,43 +85,62 @@ func TestClientFetch_Success(t *testing.T) {
 		if req.URL.Host != "boards-api.greenhouse.io" {
 			return nil, errors.New("unexpected host")
 		}
-		if req.URL.Path != "/v1/boards/acme/jobs" {
-			return nil, errors.New("unexpected path")
-		}
 		if req.URL.RawQuery != "content=true" {
 			return nil, errors.New("unexpected query")
 		}
 		if req.Header.Get("User-Agent") != "test-agent" {
 			return nil, errors.New("unexpected user-agent")
 		}
-		return newResponse(http.StatusOK, payload), nil
-	})}, []Board{{Token: "acme", CompanyName: "Acme Corp"}})
+		body, ok := payloads[req.URL.Path]
+		if !ok {
+			return nil, errors.New("unexpected path")
+		}
+		return newResponse(http.StatusOK, body), nil
+	})}, []Board{{Token: "acme", CompanyName: "Acme Corp"}, {Token: "beta"}})
 	client.UserAgent = "test-agent"
 
 	jobs, err := client.Fetch(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(jobs) != 2 {
-		t.Fatalf("expected 2 jobs, got %d", len(jobs))
+	if len(jobs) != 3 {
+		t.Fatalf("expected 3 jobs, got %d", len(jobs))
+	}
+	if jobs[0].Source != "greenhouse" {
+		t.Fatalf("expected greenhouse source, got %q", jobs[0].Source)
 	}
 	if jobs[0].Company != "Acme Corp" {
 		t.Fatalf("expected company name, got %q", jobs[0].Company)
 	}
-	if jobs[0].SourceJobID != "123" {
-		t.Fatalf("expected source job id 123, got %q", jobs[0].SourceJobID)
+	if jobs[0].SourceJobID != "101" {
+		t.Fatalf("expected source job id 101, got %q", jobs[0].SourceJobID)
 	}
-	if jobs[0].Location != "Remote" {
+	if jobs[0].Title != "Senior Software Engineer" {
+		t.Fatalf("unexpected title: %q", jobs[0].Title)
+	}
+	if jobs[0].Location != "Remote - North America" {
 		t.Fatalf("unexpected location: %q", jobs[0].Location)
 	}
 	if jobs[0].PostedAt == nil {
 		t.Fatal("expected posted time")
 	}
-	if jobs[1].Location != "NYC | Berlin" {
+	if jobs[0].ApplyURL != jobs[0].URL {
+		t.Fatalf("expected apply url to match url, got %q", jobs[0].ApplyURL)
+	}
+	if jobs[1].Location != "New York, NY | Berlin, DE" {
 		t.Fatalf("unexpected location: %q", jobs[1].Location)
 	}
 	if jobs[1].PostedAt != nil {
 		t.Fatal("expected nil posted time for invalid timestamp")
+	}
+	if jobs[2].Company != "beta" {
+		t.Fatalf("expected company fallback to token, got %q", jobs[2].Company)
+	}
+	if jobs[2].Location != "Toronto, ON" {
+		t.Fatalf("unexpected location: %q", jobs[2].Location)
+	}
+	if jobs[2].PostedAt == nil {
+		t.Fatal("expected posted time for board beta")
 	}
 }
 
@@ -130,5 +152,16 @@ func TestClientFetch_StatusError(t *testing.T) {
 	_, err := client.Fetch(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "status 500") {
 		t.Fatalf("expected status error, got %v", err)
+	}
+}
+
+func TestClientFetch_InvalidJSON(t *testing.T) {
+	client := NewClient(&http.Client{Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
+		return newResponse(http.StatusOK, `{"jobs":[`), nil
+	})}, []Board{{Token: "acme"}})
+
+	_, err := client.Fetch(context.Background())
+	if err == nil {
+		t.Fatal("expected json error")
 	}
 }
