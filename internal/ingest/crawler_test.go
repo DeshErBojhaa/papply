@@ -3,7 +3,6 @@ package ingest
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
@@ -15,7 +14,6 @@ type stubSource struct {
 	jobs  []models.Job
 	err   error
 	delay time.Duration
-	mu    sync.Mutex
 }
 
 func (s *stubSource) Name() string {

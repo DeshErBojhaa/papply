@@ -14,8 +14,8 @@ import (
 const apiBase = "https://boards-api.greenhouse.io/v1/boards"
 
 type Board struct {
-	Token        string
-	CompanyName  string
+	Token       string
+	CompanyName string
 }
 
 type Client struct {
@@ -40,14 +40,14 @@ type jobsResponse struct {
 }
 
 type jobItem struct {
-	ID          int       `json:"id"`
-	Title       string    `json:"title"`
-	Location    location  `json:"location"`
-	AbsoluteURL string    `json:"absolute_url"`
-	UpdatedAt   string    `json:"updated_at"`
-	Content     string    `json:"content"`
-	Departments []dept    `json:"departments"`
-	Offices     []office  `json:"offices"`
+	ID          int      `json:"id"`
+	Title       string   `json:"title"`
+	Location    location `json:"location"`
+	AbsoluteURL string   `json:"absolute_url"`
+	UpdatedAt   string   `json:"updated_at"`
+	Content     string   `json:"content"`
+	Departments []dept   `json:"departments"`
+	Offices     []office `json:"offices"`
 }
 
 type location struct {
@@ -71,7 +71,7 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	var all []models.Job
 	for _, board := range c.Boards {
 		url := fmt.Sprintf("%s/%s/jobs?content=true", apiBase, board.Token)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 		if err != nil {
 			return nil, err
 		}
@@ -100,7 +100,8 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 			company = board.Token
 		}
 
-		for _, item := range payload.Jobs {
+		for i := range payload.Jobs {
+			item := &payload.Jobs[i]
 			job := models.Job{
 				Source:      "greenhouse",
 				SourceJobID: fmt.Sprintf("%d", item.ID),
@@ -121,7 +122,10 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	return all, nil
 }
 
-func resolveLocation(item jobItem) string {
+func resolveLocation(item *jobItem) string {
+	if item == nil {
+		return ""
+	}
 	if item.Location.Name != "" {
 		return item.Location.Name
 	}

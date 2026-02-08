@@ -26,12 +26,12 @@ func newResponse(status int, body string) *http.Response {
 
 func TestResolveLocation(t *testing.T) {
 	item := jobItem{Location: location{Name: "Remote"}}
-	if got := resolveLocation(item); got != "Remote" {
+	if got := resolveLocation(&item); got != "Remote" {
 		t.Fatalf("expected location Remote, got %q", got)
 	}
 
 	item = jobItem{Offices: []office{{Name: "NYC"}, {Location: "Berlin"}}}
-	if got := resolveLocation(item); got != "NYC | Berlin" {
+	if got := resolveLocation(&item); got != "NYC | Berlin" {
 		t.Fatalf("expected office location, got %q", got)
 	}
 }

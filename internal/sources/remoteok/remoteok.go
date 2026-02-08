@@ -44,7 +44,7 @@ type apiItem struct {
 }
 
 func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,8 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	}
 
 	jobs := make([]models.Job, 0, len(items))
-	for _, item := range items {
+	for i := range items {
+		item := &items[i]
 		if item.ID == 0 || item.Position == "" || item.Company == "" || item.Legal != "" {
 			continue
 		}
@@ -97,7 +98,11 @@ func (c *Client) Fetch(ctx context.Context) ([]models.Job, error) {
 	return jobs, nil
 }
 
-func parseRemoteOKTime(item apiItem) *time.Time {
+func parseRemoteOKTime(item *apiItem) *time.Time {
+	if item == nil {
+		return nil
+	}
+
 	if item.Epoch > 0 {
 		t := time.Unix(item.Epoch, 0).UTC()
 		return &t
