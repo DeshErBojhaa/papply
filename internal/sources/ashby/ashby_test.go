@@ -89,7 +89,10 @@ func TestClientFetch_NoBoards(t *testing.T) {
 }
 
 func TestClientFetch_Success(t *testing.T) {
-	payload := `{"jobs":[{"title":"Engineer","location":"Remote - US","isRemote":false,"department":"Eng","team":"Platform","employmentType":"Full-time","description":"<p>html</p>","descriptionPlain":"","jobUrl":"","applyUrl":"https://apply/1","publishedAt":"2024-01-02T03:04:05Z"},{"title":"Designer","location":"NYC","isRemote":true,"department":"Design","team":"UX","employmentType":"Contract","description":"html","descriptionPlain":"plain","jobUrl":"https://jobs/2","applyUrl":"","publishedAt":"bad"}]}`
+	payloads := map[string]string{
+		"/posting-api/job-board/acme": `{"jobs":[{"title":"Senior Engineer","location":"Remote - US","isRemote":false,"department":"Eng","team":"Platform","employmentType":"Full-time","description":"<p>HTML</p>","descriptionPlain":"","jobUrl":"","applyUrl":"https://apply/1","publishedAt":"2024-01-02T03:04:05Z"},{"title":"Designer","location":"NYC","isRemote":true,"department":"Design","team":"UX","employmentType":"Contract","description":"html","descriptionPlain":"plain","jobUrl":"https://jobs/2","applyUrl":"","publishedAt":"bad"}]}`,
+		"/posting-api/job-board/nova": `{"jobs":[{"title":"Data Analyst","location":"Toronto, ON","isRemote":false,"department":"Data","team":"Analytics","employmentType":"Full-time","description":"<p>Analyze</p>","descriptionPlain":"Analyze data","jobUrl":"https://jobs/3","applyUrl":"https://apply/3","publishedAt":"2024-02-10T11:12:13Z"}]}`,
+	}
 	client := NewClient(&http.Client{Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
 		if req.Method != http.MethodGet {
 			return nil, errors.New("unexpected method")
@@ -97,24 +100,32 @@ func TestClientFetch_Success(t *testing.T) {
 		if req.URL.Host != "api.ashbyhq.com" {
 			return nil, errors.New("unexpected host")
 		}
-		if req.URL.Path != "/posting-api/job-board/acme" {
-			return nil, errors.New("unexpected path")
-		}
 		if req.URL.RawQuery != "includeCompensation=false" {
 			return nil, errors.New("unexpected query")
 		}
-		return newResponse(http.StatusOK, payload), nil
-	})}, []JobBoard{{Name: "acme"}})
+		if req.Header.Get("User-Agent") != "test-agent" {
+			return nil, errors.New("unexpected user-agent")
+		}
+		body, ok := payloads[req.URL.Path]
+		if !ok {
+			return nil, errors.New("unexpected path")
+		}
+		return newResponse(http.StatusOK, body), nil
+	})}, []JobBoard{{Name: "acme", CompanyName: "Acme Corp"}, {Name: "nova"}})
+	client.UserAgent = "test-agent"
 
 	jobs, err := client.Fetch(context.Background())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(jobs) != 2 {
-		t.Fatalf("expected 2 jobs, got %d", len(jobs))
+	if len(jobs) != 3 {
+		t.Fatalf("expected 3 jobs, got %d", len(jobs))
 	}
-	if jobs[0].Company != "acme" {
-		t.Fatalf("expected company fallback, got %q", jobs[0].Company)
+	if jobs[0].Source != "ashby" {
+		t.Fatalf("expected ashby source, got %q", jobs[0].Source)
+	}
+	if jobs[0].Company != "Acme Corp" {
+		t.Fatalf("expected company to be Acme Corp, got %q", jobs[0].Company)
 	}
 	if jobs[0].RemoteType != "remote" {
 		t.Fatalf("expected remote type, got %q", jobs[0].RemoteType)
@@ -134,6 +145,15 @@ func TestClientFetch_Success(t *testing.T) {
 	if jobs[1].PostedAt != nil {
 		t.Fatal("expected nil posted time for invalid timestamp")
 	}
+	if jobs[2].Company != "nova" {
+		t.Fatalf("expected company fallback to board name, got %q", jobs[2].Company)
+	}
+	if jobs[2].RemoteType != "" {
+		t.Fatalf("expected non-remote type, got %q", jobs[2].RemoteType)
+	}
+	if jobs[2].PostedAt == nil {
+		t.Fatal("expected posted time for nova job")
+	}
 }
 
 func TestClientFetch_StatusError(t *testing.T) {
@@ -144,5 +164,16 @@ func TestClientFetch_StatusError(t *testing.T) {
 	_, err := client.Fetch(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "status 400") {
 		t.Fatalf("expected status error, got %v", err)
+	}
+}
+
+func TestClientFetch_InvalidJSON(t *testing.T) {
+	client := NewClient(&http.Client{Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
+		return newResponse(http.StatusOK, `{"jobs":[`), nil
+	})}, []JobBoard{{Name: "acme"}})
+
+	_, err := client.Fetch(context.Background())
+	if err == nil {
+		t.Fatal("expected json error")
 	}
 }
