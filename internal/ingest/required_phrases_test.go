@@ -7,7 +7,7 @@ import (
 
 func TestExtractRequiredPhrases(t *testing.T) {
 	input := `Please include the phrase: "blue sky".
-You must use the word: teamwork.
+You must use the word: teamwork
 Also mention the word "blue sky" again.
 Add the code: "go-get".`
 
