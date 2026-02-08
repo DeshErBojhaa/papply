@@ -26,25 +26,25 @@ func newResponse(status int, body string) *http.Response {
 
 func TestParseRemoteOKTime(t *testing.T) {
 	item := apiItem{Epoch: 1700000000}
-	parsed := parseRemoteOKTime(item)
+	parsed := parseRemoteOKTime(&item)
 	if parsed == nil || !parsed.Equal(time.Unix(1700000000, 0).UTC()) {
 		t.Fatalf("unexpected parsed time: %v", parsed)
 	}
 
 	item = apiItem{Date: "2024-01-02"}
-	parsed = parseRemoteOKTime(item)
+	parsed = parseRemoteOKTime(&item)
 	if parsed == nil || parsed.Location() != time.UTC {
 		t.Fatalf("expected parsed date in UTC, got %v", parsed)
 	}
 
 	item = apiItem{Date: "2024-01-02 15:04:05"}
-	parsed = parseRemoteOKTime(item)
+	parsed = parseRemoteOKTime(&item)
 	if parsed == nil || parsed.Location() != time.UTC {
 		t.Fatalf("expected parsed datetime in UTC, got %v", parsed)
 	}
 
 	item = apiItem{Date: "not-a-date"}
-	if parseRemoteOKTime(item) != nil {
+	if parseRemoteOKTime(&item) != nil {
 		t.Fatal("expected nil for invalid date")
 	}
 }
