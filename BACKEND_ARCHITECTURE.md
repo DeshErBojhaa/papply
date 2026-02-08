@@ -1,16 +1,19 @@
 # Backend Architecture (Go)
 
-**Purpose**
+## Purpose
+
 Go-based backend that powers job ingestion, matching, document generation, and human-in-the-loop application workflows.
 
-**Runtime Components**
+## Runtime Components
+
 - `cmd/api`: Public REST API for web app and extension.
 - `cmd/worker`: Background workers for ingestion, matching, and notifications.
 - Postgres: primary data store.
 - Redis: queues, rate limits, and caching.
 - Object storage: resume and generated document files.
 
-**Core Services (Packages)**
+## Core Services (Packages)
+
 - `internal/auth`: auth, sessions, and access control.
 - `internal/users`: account management and preferences.
 - `internal/profiles`: skills and profile data.
@@ -26,7 +29,8 @@ Go-based backend that powers job ingestion, matching, document generation, and h
 - `internal/storage`: object store abstraction.
 - `internal/queue`: worker queues and scheduling.
 
-**High-Level Flow**
+## High-Level Flow
+
 1. Ingestion workers pull jobs from approved sources.
 2. Jobs are parsed, normalized, and deduplicated.
 3. Matching ranks jobs per user based on profile/resumes.
@@ -36,11 +40,13 @@ Go-based backend that powers job ingestion, matching, document generation, and h
 7. Extension autofills ATS forms and submits with user confirmation.
 8. Application status and usage limits update in real time.
 
-**Compliance Guardrails**
+## Compliance Guardrails
+
 - Only approved sources are crawled.
 - Rate limits and per-source policies enforced.
 - Audit trails for data fetches and submissions.
 
-**Observability**
+## Observability
+
 - Structured logging for all services.
 - Metrics for crawl success, match quality, and application outcomes.

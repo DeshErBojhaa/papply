@@ -1,9 +1,11 @@
 # Job Application Assistant - Feature Set
 
-**Goal**
+## Goal
+
 Provide compliant, human-in-the-loop job discovery and application assistance for remote-first roles.
 
-**Core Features**
+## Core Features
+
 - User onboarding with region, preferred roles/titles, and remote preference.
 - Profile and skills inventory used for matching and form answers.
 - Resume management with up to 3 resumes per user and role-focused tags.
@@ -22,12 +24,14 @@ Provide compliant, human-in-the-loop job discovery and application assistance fo
 - Notifications for new matches and review-ready applications.
 - Audit logs for compliance and user actions.
 
-**Compliance-First Sourcing**
+## Compliance-First Sourcing
+
 - Prefer official APIs, partner feeds, or sources that permit indexing.
 - Honor robots.txt and site terms for crawling and automation.
 - Rate limiting and per-source access policies.
 
-**ATS and Job Boards (Initial Targets)**
+## ATS and Job Boards (Initial Targets)
+
 - LinkedIn
 - Indeed
 - RemoteOK
@@ -35,11 +39,13 @@ Provide compliant, human-in-the-loop job discovery and application assistance fo
 - Lever
 - Ashby
 
-**Usage Limits**
+## Usage Limits
+
 - Free tier: 2 applications per day.
 - Paid tier: 10 applications per day.
 
-**Security and Privacy**
+## Security and Privacy
+
 - PII encryption at rest and in transit.
 - User consent and data export/delete controls.
 - Storage separation for resumes and generated documents.

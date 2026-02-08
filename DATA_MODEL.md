@@ -1,6 +1,7 @@
 # Data Model Outline
 
-**Users**
+## Users
+
 - id
 - email
 - password_hash
@@ -11,7 +12,8 @@
 - created_at
 - updated_at
 
-**Profiles**
+## Profiles
+
 - id
 - user_id
 - full_name
@@ -23,7 +25,8 @@
 - created_at
 - updated_at
 
-**Resumes**
+## Resumes
+
 - id
 - user_id
 - label
@@ -34,7 +37,8 @@
 - created_at
 - updated_at
 
-**Jobs**
+## Jobs
+
 - id
 - source (linkedin, indeed, remoteok, greenhouse, lever, ashby)
 - source_job_id
@@ -50,7 +54,8 @@
 - created_at
 - updated_at
 
-**JobMatches**
+## JobMatches
+
 - id
 - user_id
 - job_id
@@ -59,7 +64,8 @@
 - reasons (array)
 - created_at
 
-**Applications**
+## Applications
+
 - id
 - user_id
 - job_id
@@ -71,21 +77,24 @@
 - created_at
 - updated_at
 
-**ApplicationEvents**
+## ApplicationEvents
+
 - id
 - application_id
 - event_type (created, reviewed, approved, autofill_started, submitted, failed)
 - metadata (json)
 - created_at
 
-**DailyUsage**
+## DailyUsage
+
 - id
 - user_id
 - date
 - applications_submitted
 - plan_limit
 
-**Audits**
+## Audits
+
 - id
 - user_id
 - action
