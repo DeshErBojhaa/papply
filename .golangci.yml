@@ -28,6 +28,7 @@ linters:
     gocritic:
       disabled-checks:
         - commentFormatting
+        - unnamedResult
       enabled-tags:
         - diagnostic
         - performance
