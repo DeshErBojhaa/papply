@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/tamjid/apply/internal/models"
@@ -38,8 +39,9 @@ func (r *Runner) Run(ctx context.Context) ([]models.Job, error) {
 			jobs, err := source.Fetch(ctx)
 			if err != nil {
 				mu.Lock()
-				if firstErr == nil {
-					firstErr = errors.New(source.Name() + ": " + err.Error())
+				wrapped := fmt.Errorf("%s: %w", source.Name(), err)
+				if firstErr == nil || (errors.Is(firstErr, ErrRequiresPartnerAPI) && !errors.Is(wrapped, ErrRequiresPartnerAPI)) {
+					firstErr = wrapped
 				}
 				mu.Unlock()
 				return
