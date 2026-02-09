@@ -46,6 +46,7 @@ func TestRunnerRun_NoSources(t *testing.T) {
 }
 
 func TestRunnerRun_MixesErrorsAndSuccess(t *testing.T) {
+	boom := errors.New("boom")
 	good := &stubSource{
 		name:  "good",
 		jobs:  []models.Job{{Description: "include the phrase: \"alpha\""}},
@@ -53,7 +54,7 @@ func TestRunnerRun_MixesErrorsAndSuccess(t *testing.T) {
 	}
 	bad := &stubSource{
 		name:  "bad",
-		err:   errors.New("boom"),
+		err:   boom,
 		delay: 2 * time.Millisecond,
 	}
 
@@ -65,6 +66,9 @@ func TestRunnerRun_MixesErrorsAndSuccess(t *testing.T) {
 	if err.Error() != "bad: boom" {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if !errors.Is(err, boom) {
+		t.Fatalf("expected wrapped boom error, got %v", err)
+	}
 	if len(jobs) != 1 {
 		t.Fatalf("expected 1 job, got %d", len(jobs))
 	}
@@ -73,5 +77,31 @@ func TestRunnerRun_MixesErrorsAndSuccess(t *testing.T) {
 	}
 	if len(jobs[0].RequiredPhrases) != 1 || jobs[0].RequiredPhrases[0] != "alpha" {
 		t.Fatalf("unexpected required phrases: %v", jobs[0].RequiredPhrases)
+	}
+}
+
+func TestRunnerRun_PrefersNonPartnerError(t *testing.T) {
+	partner := &stubSource{
+		name:  "linkedin",
+		err:   ErrRequiresPartnerAPI,
+		delay: 1 * time.Millisecond,
+	}
+	boom := errors.New("network timeout")
+	bad := &stubSource{
+		name:  "remoteok",
+		err:   boom,
+		delay: 5 * time.Millisecond,
+	}
+
+	runner := Runner{Sources: []Source{partner, bad}}
+	jobs, err := runner.Run(context.Background())
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if len(jobs) != 0 {
+		t.Fatalf("expected no jobs, got %d", len(jobs))
+	}
+	if !errors.Is(err, boom) {
+		t.Fatalf("expected non-partner error to win, got %v", err)
 	}
 }

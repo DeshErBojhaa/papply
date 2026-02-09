@@ -3,12 +3,12 @@ package models
 import "time"
 
 type User struct {
-	ID             string
-	Email          string
-	PlanTier       string
-	Region         string
-	PreferredRoles []string
-	RemoteOnly     bool
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID             string    `json:"id"`
+	Email          string    `json:"email"`
+	PlanTier       string    `json:"plan_tier"`
+	Region         string    `json:"region"`
+	PreferredRoles []string  `json:"preferred_roles"`
+	RemoteOnly     bool      `json:"remote_only"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
