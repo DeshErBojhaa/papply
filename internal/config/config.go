@@ -1,5 +1,7 @@
 package config
 
+import "os"
+
 type Config struct {
 	Env                string
 	DatabaseURL        string
@@ -16,6 +18,7 @@ type Config struct {
 func Load() *Config {
 	return &Config{
 		Env:             "dev",
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		RemoteOKEnabled: true,
 	}
 }

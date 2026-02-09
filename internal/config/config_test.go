@@ -3,6 +3,7 @@ package config
 import "testing"
 
 func TestLoadDefaults(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
 	cfg := Load()
 	if cfg == nil {
 		t.Fatal("expected config")
