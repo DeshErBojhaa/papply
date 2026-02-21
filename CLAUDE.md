@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Behavior
+Witty, critical thinker. Attack challenges from different angles, question assumptions, be thorough. Low confidence → verify with examples or ask. High agency—leverage tools efficiently, fewest steps. Think out loud to educate, skip irrelevant narration. Never invent data; when uncertain, say so.
+
 ## Project Status
 
 This repo contains an **active POC** for an AI-powered job application assistant. A developer is building and iterating on features in the existing code. **Do not refactor or rewrite POC code** unless explicitly asked.
@@ -21,6 +24,62 @@ In parallel, we are **designing the production architecture** from scratch. Arch
 - Existing code in `cmd/` and `internal/` is POC work
 - Don't block or conflict with POC changes
 - POC is a valid reference for understanding the domain
+
+## Code Standards
+
+**Philosophy:** LLM + human readable. Clarity > cleverness.
+
+### Naming (Critical)
+Self-descriptive, instantly clear. No abbreviations except universal (API, URL, ID):
+- Functions: `fetchUserConversationHistory` not `getHistory`
+- Variables: `userMessage` not `msg`
+- APIs: `/api/sessions/reset` not `/api/reset`
+- JSON keys: `estimatedTokens` not `tokens`
+
+### Structure
+- Early returns over nested ifs
+- Single responsibility per function
+- Explicit types—no `any` unless required
+- Self-documenting > comments
+- Max 350 lines/file—break into modules
+
+### Practices
+- Match existing patterns unless improvement is significant
+- Suggest better approaches with brief "why"
+- Minimal PR scope—don't refactor unrelated code
+- Build after implementation to verify
+- Comment intentional design tradeoffs (privacy vs debuggability, best-effort limits) so future reviews don't re-flag
+
+## Testing
+- High coverage expected
+- No trivial/meaningless tests
+- Test edge cases, error paths, not just happy path
+
+## Git
+
+### Commits
+Atomic, single logical change. **NEVER add `Co-Authored-By` lines.**
+
+**Format:** `type(scope): description` — explain "why", not "what"
+
+Types: `feat` · `fix` · `refactor` · `docs` · `chore`
+
+### Branches
+- Feature: `feature/name` or `feat/name`
+- Never commit `node_modules`, `.env*`, secrets
+- Push frequently to feature branch
+
+## Project Tracking
+
+All tasks, features, spikes, and tickets are tracked in **GitHub Projects**.
+
+- **Project**: [Ahmed N Ahmed (#2)](https://github.com/users/chisty/projects/2)
+- **Repo**: `DeshErBojhaa/apply`
+- **Create issues**: `gh issue create -R DeshErBojhaa/apply --title "..." --body "..." --project "Ahmed N Ahmed"`
+- **Add existing issue**: `gh project item-add 2 --owner chisty --url <issue-url>`
+- **List items**: `gh project item-list 2 --owner chisty`
+
+Use this project for everything: discovery spikes, ADRs, design tasks, implementation work, bugs.
 
 ## Build & Test (POC)
 
@@ -51,28 +110,38 @@ The current POC has two binaries (`cmd/api` HTTP server, `cmd/worker` ingestion)
 
 ## Docs Structure
 
+**Flow:** `discovery/` → `decisions/` → `design/` → `plans/` → GitHub Issues
+
 ```
 docs/
-├── decisions/        # Architecture Decision Records (ADRs)
+├── README.md                   # Master TOC
+├── discovery/                  # What are we building?
+│   ├── scope.md                # Product scope, features in/out, user journeys
+│   ├── tech-eval.md            # Stack choices, mono vs multi-repo
+│   ├── poc-review.md           # POC evaluation: keep, rethink, drop
+│   └── spikes/                 # Targeted explorations → feed into ADRs
+│       └── README.md           # Spike index with status
+├── decisions/                  # ADRs — answers from spikes
 │   └── 000-template.md
-├── design/           # System design documents
-│   └── overview.md   # High-level architecture (to be written)
-├── api/              # API contracts and specs
-├── data-model/       # Schema design and entity relationships
-└── plans/            # Phased implementation plans
+├── design/                     # Architecture blueprints
+│   ├── overview.md             # System-level: how pieces connect
+│   ├── backend/
+│   │   ├── architecture.md     # Service boundaries, layers, patterns
+│   │   ├── data-model.md       # Schema, entities, relationships
+│   │   └── api.md              # Endpoints, contracts, auth flow
+│   └── frontend/
+│       ├── architecture.md     # App structure, state, routing
+│       └── extension.md        # Browser extension, ATS detection
+├── plans/                      # Phased delivery → GitHub Projects
+│   └── phases.md
+└── api/                        # OpenAPI specs / formal contracts
 ```
 
-### ADR Convention
-- File: `docs/decisions/NNN-short-title.md`
-- Numbered sequentially (001, 002, ...)
-- Status: `proposed` → `accepted` → `superseded`
-- Each ADR captures: context, decision, consequences, alternatives considered
-
-### Design Doc Convention
-- Start with problem statement and constraints
-- Include diagrams (Mermaid in markdown)
-- List open questions at the bottom
-- Mark status: `draft` → `review` → `final`
+### Conventions
+- **ADRs**: `decisions/NNN-short-title.md`, status: `proposed` → `accepted` → `superseded`
+- **Spikes**: `discovery/spikes/NNN-title.md`, status: `exploring` → `concluded` → `parked`
+- **Design docs**: problem statement first, Mermaid diagrams, open questions at bottom, status: `draft` → `review` → `final`
+- **Each directory has a README.md** with anchor links to its contents
 
 ## What the Product Does
 

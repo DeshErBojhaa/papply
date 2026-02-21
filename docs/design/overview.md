@@ -1,11 +1,48 @@
 # System Design Overview
 
-**Status**: draft
+**Status**: not started
 **Last updated**: 2026-02-21
 
 ## Problem Statement
 
 Build a compliant, human-in-the-loop job application assistant that automates discovery, matching, and form-filling while keeping users in full control of submissions.
+
+## System Diagram
+
+<!-- Mermaid diagram: how backend, frontend, extension, and external services connect -->
+
+```mermaid
+graph TB
+    subgraph Client
+        FE[Web App]
+        EXT[Browser Extension]
+    end
+
+    subgraph Backend
+        API[API Server]
+        WRK[Worker]
+        Q[Queue]
+    end
+
+    DB[(Database)]
+    S3[Object Storage]
+    ATS[ATS Platforms]
+    LLM[LLM Provider]
+
+    FE --> API
+    EXT --> API
+    API --> DB
+    API --> Q
+    Q --> WRK
+    WRK --> ATS
+    WRK --> LLM
+    WRK --> DB
+    API --> S3
+```
+
+## Components
+
+<!-- High-level description of each component and its responsibility -->
 
 ## Constraints
 
@@ -13,18 +50,10 @@ Build a compliant, human-in-the-loop job application assistant that automates di
 - Human-in-the-loop: no submission without explicit user approval
 - Multi-tenant: free (2 apps/day) and paid (10 apps/day) tiers
 
+## Cross-Cutting Concerns
+
+<!-- Auth, observability, error handling, rate limiting -->
+
 ## Open Questions
 
-> These need to be resolved through design spikes and ADRs.
-
-- [ ] Monolith vs service boundaries — what splits are worth it from day one?
-- [ ] Migration strategy — framework (goose, atlas) vs inline SQL?
-- [ ] Queue/scheduling — Redis-backed, Postgres-backed (pgq/LISTEN), or external (SQS)?
-- [ ] Auth approach — sessions, JWT, OAuth2 providers?
-- [ ] How much of the POC DB schema is worth keeping?
-- [ ] API style — REST, GraphQL, or hybrid?
-- [ ] Browser extension architecture — communication protocol with backend
-- [ ] AI/LLM integration for cover letter generation — which model, how to manage prompts?
-- [ ] Object storage strategy — S3, GCS, or local filesystem for dev?
-- [ ] Observability stack — structured logging, metrics, tracing choices
-- [ ] Testing strategy — unit/integration/e2e boundaries, test DB approach
+> Tracked in [Discovery](../discovery/). Resolved via [Spikes](../discovery/spikes/) → [ADRs](../decisions/).
