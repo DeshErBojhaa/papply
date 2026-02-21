@@ -73,11 +73,11 @@ Types: `feat` · `fix` · `refactor` · `docs` · `chore`
 
 All tasks, features, spikes, and tickets are tracked in **GitHub Projects**.
 
-- **Project**: [Ahmed N Ahmed (#2)](https://github.com/users/chisty/projects/2)
+- **Project**: [apply (#1)](https://github.com/users/DeshErBojhaa/projects/1)
 - **Repo**: `DeshErBojhaa/apply`
-- **Create issues**: `gh issue create -R DeshErBojhaa/apply --title "..." --body "..." --project "Ahmed N Ahmed"`
-- **Add existing issue**: `gh project item-add 2 --owner chisty --url <issue-url>`
-- **List items**: `gh project item-list 2 --owner chisty`
+- **Create issues**: `gh issue create -R DeshErBojhaa/apply --title "..." --body "..." --project "apply"`
+- **Add existing issue**: `gh project item-add 1 --owner DeshErBojhaa --url <issue-url>`
+- **List items**: `gh project item-list 1 --owner DeshErBojhaa`
 
 Use this project for everything: discovery spikes, ADRs, design tasks, implementation work, bugs.
 
