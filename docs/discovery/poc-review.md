@@ -6,6 +6,280 @@
 
 ---
 
+## What Is "Apply"?
+
+**Apply** is an AI-powered job application assistant. It automates the tedious parts of job hunting — discovering openings, matching them to your profile, generating cover letters, and filling out application forms — while keeping the human in full control of every submission.
+
+Think of it as a pipeline: jobs flow in from dozens of company career pages, get ranked against your skills and preferences, and surface as ready-to-submit applications that you review and approve before anything is sent.
+
+### The Problem It Solves
+
+Applying to jobs today is manual, repetitive, and time-consuming:
+
+1. **Discovery is scattered.** Job seekers check 5-10 different platforms (Greenhouse, Lever, LinkedIn, Indeed, company career pages) daily. Each has different formats, search UX, and notification quality.
+
+2. **Applications are repetitive.** Every ATS (Applicant Tracking System) asks the same questions in slightly different formats. Cover letters need to be customized per company. Form fields need to be filled one-by-one, every time.
+
+3. **Tracking is manual.** Which jobs did I apply to? When? What status? Most people use spreadsheets or lose track entirely.
+
+4. **Quality suffers at scale.** The trade-off between volume and personalization means most applications are either generic (low conversion) or hand-crafted (low volume).
+
+Apply solves this by automating discovery and preparation while keeping submission under human control.
+
+### Core Principles
+
+- **Compliance-first**: Only ingest from approved job sources. Respect robots.txt, terms of service. Maintain audit trails. No scraping gray areas.
+- **Human-in-the-loop**: The system prepares applications, but nothing is ever submitted without explicit user approval. The user reviews every cover letter, every form answer, every submission.
+- **Multi-tenant with limits**: Free tier (2 applications/day) and paid tier (10 applications/day) to manage costs and prevent abuse.
+
+### Target Users
+
+| Persona | Description | Key Need |
+|---------|-------------|----------|
+| **Active Job Seeker** | Currently job hunting, applying to 5-20 jobs/week | Reduce time per application from 30min to 5min |
+| **Passive Job Seeker** | Employed but open to opportunities | Low-effort monitoring, only act on strong matches |
+| **Career Switcher** | Moving between industries/roles | Multiple resume variants, role-specific matching |
+
+### End-to-End User Journey
+
+This is the full product vision. The POC implements steps 1-3 and parts of step 5.
+
+```
+Step 1: INGEST                  Step 2: MATCH & RANK           Step 3: PREPARE
+─────────────────               ──────────────────             ──────────────
+
+  Greenhouse ─┐                 User Profile                   For each matched job:
+  Lever ──────┤                 ┌─────────────────┐            ┌─────────────────┐
+  Ashby ──────┼─→ Job Pool ──→ │ Preferred roles  │──→ Ranked │ Generate cover   │
+  RemoteOK ───┤     (DB)       │ Skills/experience│    Jobs   │   letter (AI)    │
+  LinkedIn ───┤                │ Location/remote  │   List    │ Pre-fill form    │
+  Indeed ─────┘                │ Resume keywords  │           │   answers (AI)   │
+                               └─────────────────┘            │ Attach resume    │
+                                                              └────────┬────────┘
+                                                                       │
+Step 4: REVIEW & APPROVE        Step 5: TRACK                         │
+────────────────────────        ─────────────                         │
+                                                                       ▼
+  User sees prepared app ──→    ┌─────────────────┐     ┌─────────────────────┐
+  ┌──────────────────────┐      │ Application log  │     │ Browser Extension   │
+  │ Review cover letter  │      │ Status tracking  │◄────│ (autofills ATS      │
+  │ Edit form answers    │      │ Event history    │     │  forms on the       │
+  │ Choose resume        │      │ Daily limit      │     │  actual career      │
+  │                      │      │   enforcement    │     │  page)              │
+  │  [Approve] [Skip]   │      └─────────────────┘     └─────────────────────┘
+  └──────────────────────┘
+     Nothing submitted
+     without this click
+```
+
+### Domain Glossary
+
+These terms appear throughout the codebase and documentation:
+
+| Term | Meaning |
+|------|---------|
+| **ATS** | Applicant Tracking System — software companies use to manage hiring (Greenhouse, Lever, Ashby, etc.) |
+| **Source / Connector** | An integration that fetches jobs from a specific ATS platform's API |
+| **Source Job ID** | The external ID for a job on its origin platform (e.g., Greenhouse job #12345) |
+| **Ingestion** | The process of fetching jobs from sources, enriching them, and storing them in our database |
+| **Compliance Gate** | A filter that only allows approved sources to be fetched — enforced before any HTTP calls |
+| **Enrichment** | Post-fetch processing: extract required phrases, infer remote type, set timestamps |
+| **Required Phrases** | Hidden keywords in job descriptions (e.g., "include the phrase 'blue sky'") used to filter bot applications — we extract and surface them to users |
+| **Upsert** | Insert-or-update: if a job from the same source with the same external ID exists, update it; otherwise create it |
+| **Application Event** | An immutable audit log entry for an application (created, submitted, rejected, etc.) |
+| **Plan Tier** | User subscription level: `free` (2 apps/day) or `paid` (10 apps/day) |
+| **Partner API** | APIs that require formal business agreements (LinkedIn, Indeed) — currently stubbed |
+
+---
+
+## POC Scope & Goals
+
+### What This POC Set Out to Prove
+
+1. **Multi-source ingestion works.** Can we reliably pull jobs from 4+ ATS platforms with different APIs into a unified data model?
+2. **Compliance gating is feasible.** Can we enforce source allowlists before fetching, and is the architecture clean enough to audit?
+3. **The data model supports the full lifecycle.** Users → Resumes → Jobs → Applications → Events — does the relational schema hold up?
+4. **REST API surface is viable.** Can we expose CRUD for all entities with Go stdlib?
+
+### What the POC Achieved
+
+| Goal | Status | Evidence |
+|------|--------|----------|
+| Multi-source ingestion | **Proven** | 4 functional connectors (Greenhouse, Lever, Ashby, RemoteOK) with parallel fetch |
+| Compliance gating | **Proven** | Allowlist enforcement with normalization, tested |
+| Data model | **Proven** | 5-table schema with proper FK relationships, JSONB for flexible fields |
+| REST API | **Proven** | 31 endpoints covering all CRUD operations |
+| Job enrichment | **Partial** | Regex-based phrase extraction works but needs AI replacement |
+| Authentication | **Not started** | Empty stub |
+| Job matching/ranking | **Not started** | Empty stub |
+| AI generation (cover letters, form answers) | **Not started** | No AI integration |
+| Browser extension | **Not started** | Not in POC scope |
+| Rate limiting | **Not started** | Constants defined (2/day free, 10/day paid) but not enforced |
+
+### What the POC Is NOT
+
+- **Not production-ready.** No auth, no middleware, no observability, no rate limiting.
+- **Not the final architecture.** The production system is being designed separately in `docs/design/`. This POC is a reference implementation.
+- **Not a monolith commitment.** The two-binary split (API + Worker) is a starting point; production may use different service boundaries.
+
+---
+
+## How to Run the POC Locally
+
+### Prerequisites
+
+- Go 1.24+
+- Docker (for Postgres via testcontainers, or bring your own Postgres)
+- Make
+
+### Quick Start
+
+```bash
+# Build everything
+make build
+
+# Run tests (no Docker needed for most tests)
+make test
+
+# Run only non-DB tests (no Docker)
+go test -count=1 -shuffle=on -short $(go list ./... | grep -v /internal/db)
+
+# Run DB tests (needs Docker for testcontainers)
+go test -count=1 -run TestStore ./internal/db/...
+
+# Run a single test
+go test -count=1 -run TestFunctionName ./internal/package/...
+
+# Lint
+make lint
+
+# Full CI pipeline (lint + test + build)
+make ci
+```
+
+### Running the API Server
+
+```bash
+# Without database (health check only, services return 503)
+PORT=8080 go run ./cmd/api
+
+# With database
+DATABASE_URL="postgres://user:pass@localhost:5432/apply?sslmode=disable" \
+PORT=8080 \
+go run ./cmd/api
+```
+
+### Running the Worker (Job Ingestion)
+
+```bash
+# Minimal: ingest from RemoteOK only
+DATABASE_URL="postgres://user:pass@localhost:5432/apply?sslmode=disable" \
+REMOTEOK_ENABLED=true \
+go run ./cmd/worker
+
+# Full: ingest from multiple sources
+DATABASE_URL="postgres://user:pass@localhost:5432/apply?sslmode=disable" \
+GREENHOUSE_BOARDS="acme,globex" \
+LEVER_SITES="stripe,figma" \
+ASHBY_BOARDS="ramp,notion" \
+APPROVED_JOB_SOURCES="remoteok,greenhouse,lever,ashby" \
+go run ./cmd/worker
+```
+
+The worker runs once and exits. In production, you'd schedule it via cron or a job scheduler.
+
+### Running Live Connector Tests
+
+```bash
+# Test real ATS APIs (requires network access)
+RUN_LIVE_TESTS=1 \
+GREENHOUSE_BOARDS="acme" \
+LEVER_SITES="stripe" \
+ASHBY_BOARDS="ramp" \
+go test -count=1 -run Live ./internal/sources/...
+```
+
+---
+
+## Project Structure
+
+```
+apply/
+├── cmd/                          # Binary entry points
+│   ├── api/                      # HTTP API server
+│   │   ├── main.go               # Startup, signal handling, graceful shutdown
+│   │   └── main_test.go
+│   └── worker/                   # Job ingestion worker (one-shot, cron-triggered)
+│       ├── main.go               # Orchestrates full ingestion cycle
+│       └── main_test.go
+│
+├── internal/                     # All application code (not importable externally)
+│   ├── app/                      # Application container (config + DB)
+│   ├── auth/                     # [STUB] Authentication service
+│   ├── audit/                    # [STUB] Audit trail service
+│   ├── config/                   # Environment variable parsing
+│   ├── compliance/               # Source allowlist enforcement
+│   ├── db/                       # Database layer (Postgres)
+│   │   ├── db.go                 #   Connection management, pool config
+│   │   ├── store.go              #   Store struct, helpers, ErrNotFound
+│   │   ├── migrate.go            #   Inline CREATE TABLE IF NOT EXISTS
+│   │   ├── users.go              #   User CRUD queries
+│   │   ├── jobs.go               #   Job CRUD + Upsert queries
+│   │   ├── resumes.go            #   Resume CRUD queries
+│   │   ├── applications.go       #   Application CRUD queries
+│   │   ├── application_events.go #   Event CRUD queries
+│   │   └── drivers.go            #   pgx driver registration
+│   ├── httpapi/                  # HTTP routing and handlers (31 endpoints)
+│   │   ├── router.go             #   Route registration, handlers, JSON utils
+│   │   └── router_test.go
+│   ├── ingest/                   # Job ingestion pipeline
+│   │   ├── crawler.go            #   Source interface, parallel Runner
+│   │   ├── normalize.go          #   EnrichJob: phrases, timestamps, remote type
+│   │   ├── required_phrases.go   #   Regex-based phrase extraction
+│   │   └── errors.go             #   ErrRequiresPartnerAPI sentinel
+│   ├── models/                   # Domain entities (Job, User, Resume, Application)
+│   ├── sources/                  # ATS platform connectors
+│   │   ├── greenhouse/           #   Greenhouse Boards API
+│   │   ├── lever/                #   Lever Postings API
+│   │   ├── ashby/                #   Ashby Job Board API
+│   │   ├── remoteok/             #   RemoteOK JSON API
+│   │   ├── linkedin/             #   [STUB] Requires partner API
+│   │   └── indeed/               #   [STUB] Requires partner API
+│   │
+│   │── # Domain services (thin wrappers around db.Store)
+│   ├── users/                    # User CRUD service
+│   ├── jobs/                     # Job CRUD + Upsert service
+│   ├── resumes/                  # Resume CRUD service
+│   ├── applications/             # Application + Event CRUD service
+│   │
+│   │── # Stubbed services (interfaces or constants only)
+│   ├── matching/                 # [STUB] Job-to-user matching/ranking
+│   ├── profiles/                 # [STUB] User profile management
+│   ├── limits/                   # [STUB] Rate limiting (constants: 2/day free, 10/day paid)
+│   ├── notifications/            # [STUB] Email/push notifications
+│   ├── storage/                  # [INTERFACE] ObjectStore (Put/Get/Delete) for file uploads
+│   └── queue/                    # [INTERFACE] Queue (Enqueue) for async events
+│
+├── docs/                         # Architecture documentation (separate from POC code)
+│   ├── discovery/                # Scope, tech eval, this POC review, spikes
+│   ├── decisions/                # ADRs
+│   ├── design/                   # System architecture, backend, frontend
+│   ├── plans/                    # Phased delivery
+│   └── api/                      # OpenAPI specs
+│
+├── go.mod                        # 2 direct deps: pgx/v5, testcontainers-go
+├── Makefile                      # build, test, lint, ci, fmt, tidy
+└── CLAUDE.md                     # AI assistant instructions
+```
+
+---
+
+## Technical Review
+
+Everything below is the detailed technical analysis of each component.
+
+---
+
 ## Overview
 
 End-to-end review of the existing POC — two Go binaries (`cmd/api`, `cmd/worker`) sharing a Postgres-backed data layer. The POC proves core feasibility: multi-source job ingestion with compliance gating, CRUD APIs for users/jobs/resumes/applications, and an event-based application audit trail.
