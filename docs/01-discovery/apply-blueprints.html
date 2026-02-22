@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply — Architecture & UI Blueprints</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0b;
+  --surface: #141416;
+  --surface-2: #1c1c20;
+  --surface-3: #242429;
+  --border: #2a2a30;
+  --border-light: #3a3a42;
+  --text: #e8e8ec;
+  --text-muted: #8888a0;
+  --text-dim: #5a5a70;
+  --accent: #6366f1;
+  --accent-light: #818cf8;
+  --accent-glow: rgba(99,102,241,0.15);
+  --green: #22c55e;
+  --green-dim: rgba(34,197,94,0.15);
+  --orange: #f59e0b;
+  --orange-dim: rgba(245,158,11,0.15);
+  --red: #ef4444;
+  --red-dim: rgba(239,68,68,0.15);
+  --blue: #3b82f6;
+  --blue-dim: rgba(59,130,246,0.15);
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Instrument Sans', -apple-system, sans-serif;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* NAV */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10,10,11,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 40px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  overflow-x: auto;
+}
+.nav-logo {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--accent-light);
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
+.nav a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.nav a:hover { color: var(--text); }
+
+/* SECTIONS */
+.section {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 80px 40px;
+  border-bottom: 1px solid var(--border);
+}
+.section:last-child { border-bottom: none; }
+
+.section-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+.section-title {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+.section-desc {
+  color: var(--text-muted);
+  font-size: 16px;
+  max-width: 700px;
+  margin-bottom: 48px;
+}
+
+/* ARCHITECTURE DIAGRAMS */
+.arch-diagram {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 40px;
+  overflow-x: auto;
+  margin-bottom: 32px;
+}
+
+.arch-grid {
+  display: grid;
+  gap: 24px;
+  min-width: 900px;
+}
+
+.arch-row {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.arch-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 160px;
+  flex: 1;
+  max-width: 320px;
+}
+.arch-box.wide { max-width: 680px; flex: 2; }
+.arch-box.full { max-width: 100%; flex: 1; }
+
+.arch-box-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+.arch-box-label.purple { color: var(--accent-light); }
+.arch-box-label.green { color: var(--green); }
+.arch-box-label.orange { color: var(--orange); }
+.arch-box-label.blue { color: var(--blue); }
+.arch-box-label.red { color: var(--red); }
+
+.arch-box-title {
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.arch-box-items {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+  font-family: var(--mono);
+}
+
+.arch-arrow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--text-dim);
+  font-size: 20px;
+  padding: 4px 0;
+}
+.arch-arrow-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin: 0 8px;
+}
+
+/* FLOW DIAGRAMS */
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 40px;
+}
+.flow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.flow-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 40px;
+  flex-shrink: 0;
+}
+.flow-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--accent);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.flow-dot.green { background: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.flow-dot.orange { background: var(--orange); box-shadow: 0 0 0 2px var(--orange); }
+.flow-dot.blue { background: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.flow-line {
+  width: 2px;
+  flex: 1;
+  min-height: 20px;
+  background: var(--border-light);
+}
+.flow-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  flex: 1;
+  margin-bottom: 8px;
+}
+.flow-content h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.flow-content p {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.flow-content code {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--surface-3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--accent-light);
+}
+
+/* UI WIREFRAMES */
+.wireframe-container {
+  margin-bottom: 48px;
+}
+.wireframe-title {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wireframe-title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.wireframe {
+  background: #ffffff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 60px rgba(0,0,0,0.4);
+  color: #1a1a2e;
+  font-family: var(--sans);
+}
+
+/* Browser chrome */
+.browser-chrome {
+  background: #f1f1f4;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #ddd;
+}
+.browser-dots {
+  display: flex;
+  gap: 6px;
+}
+.browser-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ccc;
+}
+.browser-dots span:first-child { background: #ff5f57; }
+.browser-dots span:nth-child(2) { background: #ffbd2e; }
+.browser-dots span:nth-child(3) { background: #28c940; }
+.browser-url {
+  flex: 1;
+  background: white;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #666;
+  font-family: var(--mono);
+}
+
+/* App Layout */
+.app-layout {
+  display: flex;
+  min-height: 520px;
+}
+
+/* Sidebar */
+.app-sidebar {
+  width: 220px;
+  background: #f8f9fb;
+  border-right: 1px solid #e8e8ee;
+  padding: 20px 0;
+  flex-shrink: 0;
+}
+.sidebar-logo {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 16px;
+  color: #4f46e5;
+  padding: 0 20px 20px;
+  border-bottom: 1px solid #e8e8ee;
+  margin-bottom: 12px;
+}
+.sidebar-item {
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: default;
+}
+.sidebar-item.active {
+  color: #4f46e5;
+  background: rgba(79,70,229,0.06);
+  border-right: 2px solid #4f46e5;
+}
+.sidebar-item .icon {
+  width: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Main Content */
+.app-main {
+  flex: 1;
+  padding: 24px 32px;
+  background: white;
+  overflow-y: auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1a1a2e;
+}
+.page-subtitle {
+  font-size: 13px;
+  color: #888;
+  margin-top: 2px;
+}
+
+/* Buttons */
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: default;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-primary { background: #4f46e5; color: white; }
+.btn-secondary { background: #f1f1f4; color: #444; }
+.btn-outline { background: transparent; border: 1px solid #ddd; color: #444; }
+.btn-success { background: #22c55e; color: white; }
+.btn-sm { padding: 5px 10px; font-size: 11px; }
+
+/* Cards */
+.card {
+  background: white;
+  border: 1px solid #e8e8ee;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+.card:hover { border-color: #c8c8d8; }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.tag-purple { background: rgba(79,70,229,0.1); color: #4f46e5; }
+.tag-green { background: rgba(34,197,94,0.1); color: #16a34a; }
+.tag-orange { background: rgba(245,158,11,0.1); color: #d97706; }
+.tag-blue { background: rgba(59,130,246,0.1); color: #2563eb; }
+.tag-red { background: rgba(239,68,68,0.1); color: #dc2626; }
+.tag-gray { background: #f1f1f4; color: #666; }
+
+/* Score badge */
+.score-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.score-high { background: rgba(34,197,94,0.12); color: #16a34a; }
+.score-mid { background: rgba(245,158,11,0.12); color: #d97706; }
+.score-low { background: rgba(239,68,68,0.12); color: #dc2626; }
+
+/* Job card specific */
+.job-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.job-card-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #f1f1f4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #888;
+  flex-shrink: 0;
+}
+.job-card-body { flex: 1; }
+.job-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin-bottom: 2px;
+}
+.job-card-company {
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 6px;
+}
+.job-card-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.job-card-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.job-card-time {
+  font-size: 11px;
+  color: #aaa;
+}
+
+/* Match reasons */
+.match-reason {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 12px;
+  color: #555;
+}
+.match-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.match-icon.pass { background: rgba(34,197,94,0.12); color: #16a34a; }
+.match-icon.warn { background: rgba(245,158,11,0.12); color: #d97706; }
+.match-icon.fail { background: rgba(239,68,68,0.12); color: #dc2626; }
+
+/* Filter bar */
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  background: #f1f1f4;
+  color: #555;
+  border: 1px solid transparent;
+}
+.filter-chip.active {
+  background: rgba(79,70,229,0.08);
+  color: #4f46e5;
+  border-color: rgba(79,70,229,0.3);
+}
+
+/* Onboarding */
+.onboarding-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 520px;
+  padding: 40px;
+  background: linear-gradient(180deg, #fafaff 0%, white 100%);
+}
+.onboarding-card {
+  width: 100%;
+  max-width: 520px;
+}
+.onboarding-progress {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 32px;
+}
+.onboarding-dot {
+  height: 4px;
+  flex: 1;
+  border-radius: 2px;
+  background: #e0e0e8;
+}
+.onboarding-dot.filled { background: #4f46e5; }
+.onboarding-dot.current { background: #818cf8; }
+
+.onboarding-heading {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin-bottom: 6px;
+}
+.onboarding-subheading {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 28px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 6px;
+  display: block;
+}
+.form-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  font-size: 14px;
+  color: #333;
+  background: white;
+  font-family: var(--sans);
+}
+.form-input:focus { border-color: #4f46e5; outline: none; box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+.form-hint {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.chip-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-option {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid #ddd;
+  color: #555;
+  cursor: default;
+}
+.chip-option.selected {
+  border-color: #4f46e5;
+  background: rgba(79,70,229,0.06);
+  color: #4f46e5;
+}
+
+.onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 32px;
+}
+
+/* Application workspace */
+.workspace-cols {
+  display: flex;
+  gap: 24px;
+}
+.workspace-main { flex: 1; }
+.workspace-side { width: 280px; flex-shrink: 0; }
+
+.textarea-mock {
+  width: 100%;
+  min-height: 180px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #444;
+  background: #fafaff;
+  font-family: var(--sans);
+  resize: none;
+}
+
+/* Tracker board */
+.tracker-cols {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+}
+.tracker-col {
+  min-width: 200px;
+  flex: 1;
+}
+.tracker-col-header {
+  font-size: 12px;
+  font-weight: 600;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #e8e8ee;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tracker-col-header .count {
+  background: #f1f1f4;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+}
+.tracker-card {
+  background: white;
+  border: 1px solid #e8e8ee;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.tracker-card-title { font-size: 12px; font-weight: 600; color: #1a1a2e; margin-bottom: 2px; }
+.tracker-card-company { font-size: 11px; color: #999; margin-bottom: 6px; }
+
+/* Dashboard stats */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.stat-card {
+  background: white;
+  border: 1px solid #e8e8ee;
+  border-radius: 10px;
+  padding: 16px;
+}
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1a1a2e;
+}
+.stat-label {
+  font-size: 12px;
+  color: #999;
+  margin-top: 2px;
+}
+
+/* Upload area */
+.upload-area {
+  border: 2px dashed #ddd;
+  border-radius: 12px;
+  padding: 40px;
+  text-align: center;
+  color: #888;
+  font-size: 13px;
+}
+.upload-area .upload-icon { font-size: 32px; margin-bottom: 8px; }
+
+/* AI Follow-up */
+.ai-chat {
+  background: #fafaff;
+  border: 1px solid #e8e8ee;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+}
+.ai-message {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ai-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.ai-bubble {
+  background: white;
+  border: 1px solid #e8e8ee;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #444;
+  flex: 1;
+}
+.ai-option-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ai-option-chip {
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  background: rgba(79,70,229,0.08);
+  color: #4f46e5;
+  font-weight: 500;
+}
+
+/* Data flow section */
+.data-flow-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+}
+
+/* Two column info */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 32px;
+}
+.info-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+.info-card h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.info-card p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.info-card ul {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 2;
+  list-style: none;
+  padding: 0;
+}
+.info-card li::before {
+  content: '→ ';
+  color: var(--accent);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .section { padding: 40px 20px; }
+  .app-sidebar { display: none; }
+  .info-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .workspace-cols { flex-direction: column; }
+  .workspace-side { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo">Apply</div>
+  <a href="#architecture">Architecture</a>
+  <a href="#data-flow">Data Flow</a>
+  <a href="#onboarding">Onboarding</a>
+  <a href="#dashboard">Dashboard</a>
+  <a href="#job-feed">Job Feed</a>
+  <a href="#job-detail">Job Detail</a>
+  <a href="#application">Application</a>
+  <a href="#tracker">Tracker</a>
+  <a href="#resumes">Resumes</a>
+  <a href="#settings">Settings</a>
+</nav>
+
+<!-- ===== SECTION: SYSTEM ARCHITECTURE ===== -->
+<section class="section" id="architecture">
+  <div class="section-label">System Architecture</div>
+  <div class="section-title">Full System Overview</div>
+  <div class="section-desc">Every component, service, data store, and external dependency mapped end-to-end.</div>
+
+  <div class="arch-diagram">
+    <div class="arch-grid">
+
+      <!-- Layer 1: Clients -->
+      <div style="text-align:center;margin-bottom:8px">
+        <span class="tag tag-purple" style="font-size:11px;letter-spacing:1px;font-weight:600">CLIENT LAYER</span>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box wide">
+          <div class="arch-box-label purple">WEB APPLICATION</div>
+          <div class="arch-box-title">Next.js 14+ (App Router)</div>
+          <div class="arch-box-items">
+            Auth: NextAuth.js (magic link + OAuth)<br>
+            UI: shadcn/ui + Tailwind CSS<br>
+            Data: TanStack Query (React Query)<br>
+            Forms: React Hook Form + Zod<br>
+            <br>
+            Pages: Onboarding → Dashboard → Job Feed<br>
+            → Job Detail → Application Workspace → Tracker<br>
+            → Profile → Resumes → Settings
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label orange">BROWSER EXTENSION (v1.1)</div>
+          <div class="arch-box-title">Chrome MV3</div>
+          <div class="arch-box-items">
+            Content Script: ATS detection<br>
+            Field Mapping: form analysis<br>
+            Autofill: populate + upload<br>
+            Review Panel: approve/cancel<br>
+            Background: API auth + sync
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-arrow">↓ <span class="arch-arrow-label">HTTPS / REST JSON / JWT Auth</span> ↓</div>
+
+      <!-- Layer 2: API + Middleware -->
+      <div style="text-align:center;margin-bottom:8px">
+        <span class="tag tag-green" style="font-size:11px;letter-spacing:1px;font-weight:600">API LAYER</span>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box full" style="max-width:100%">
+          <div class="arch-box-label green">GO BACKEND (single binary · chi router)</div>
+          <div class="arch-box-title" style="margin-bottom:16px">Middleware Stack → Route Handlers → Domain Services</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:6px;font-weight:600">MIDDLEWARE (ordered)</div>
+              <div class="arch-box-items">
+                1. Recovery (panic → 500)<br>
+                2. Request ID (UUID → ctx)<br>
+                3. Logger (slog JSON)<br>
+                4. CORS (frontend origin)<br>
+                5. Rate Limit (Redis-backed)<br>
+                6. Auth (JWT validation)
+              </div>
+            </div>
+            <div style="flex:1;min-width:200px">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:6px;font-weight:600">ROUTE GROUPS</div>
+              <div class="arch-box-items">
+                /healthz — Health check<br>
+                /v1/auth/* — Session exchange<br>
+                /v1/users/me — Profile CRUD<br>
+                /v1/resumes — Resume mgmt<br>
+                /v1/jobs — Feed + detail<br>
+                /v1/applications — Pipeline<br>
+                /v1/notifications — Prefs
+              </div>
+            </div>
+            <div style="flex:1;min-width:200px">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:6px;font-weight:600">DOMAIN SERVICES</div>
+              <div class="arch-box-items">
+                user.Service — Profile + prefs<br>
+                job.Service — CRUD + feed<br>
+                resume.Service — Upload + text extract<br>
+                application.Service — Pipeline + state<br>
+                matching.Engine — Score + explain<br>
+                notification.Service — Email dispatch<br>
+                compliance.Gate — Audit + allowlist
+              </div>
+            </div>
+            <div style="flex:1;min-width:200px">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:6px;font-weight:600">AI SERVICE</div>
+              <div class="arch-box-items">
+                Provider interface (abstract)<br>
+                ├ anthropic.go (Claude)<br>
+                ├ openai.go (GPT-4o)<br>
+                └ router.go (task → provider)<br>
+                <br>
+                Tasks: cover letter, form answers,<br>
+                job insights, phrase extraction,<br>
+                match explanation, resume parsing
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-arrow">↓ <span class="arch-arrow-label">pgx · go-redis · aws-sdk-go-v2 (S3) · resend-go</span> ↓</div>
+
+      <!-- Layer 3: Data Stores -->
+      <div style="text-align:center;margin-bottom:8px">
+        <span class="tag tag-blue" style="font-size:11px;letter-spacing:1px;font-weight:600">DATA LAYER</span>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box">
+          <div class="arch-box-label blue">POSTGRESQL</div>
+          <div class="arch-box-title">Primary Database</div>
+          <div class="arch-box-items">
+            users — profiles + prefs<br>
+            resumes — metadata + text<br>
+            jobs — normalized listings<br>
+            match_scores — precomputed<br>
+            applications — pipeline<br>
+            application_events — audit<br>
+            audit_log — compliance<br>
+            <br>
+            Versioned migrations (golang-migrate)<br>
+            Fly.io managed (free tier)
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label blue">REDIS (Upstash)</div>
+          <div class="arch-box-title">Cache + Queues + Limits</div>
+          <div class="arch-box-items">
+            Rate limiting (per-user, per-IP)<br>
+            Daily app limit counters<br>
+            AI response cache (by hash)<br>
+            Job feed cache (per user)<br>
+            Token usage counters<br>
+            <br>
+            Free tier: 10K commands/day
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label blue">CLOUDFLARE R2</div>
+          <div class="arch-box-title">File Storage (S3-compatible)</div>
+          <div class="arch-box-items">
+            /resumes/{user}/{id}/{file}<br>
+            /exports/{user}/{id}.json<br>
+            /generated/{user}/{app}/...<br>
+            <br>
+            PDF + DOCX only, 5MB max<br>
+            Signed download URLs<br>
+            Free: 10GB, zero egress
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-arrow" style="margin-top:24px">↑ <span class="arch-arrow-label">background workers (same binary, goroutine-based)</span> ↑</div>
+
+      <!-- Layer 4: Workers -->
+      <div style="text-align:center;margin-bottom:8px">
+        <span class="tag tag-orange" style="font-size:11px;letter-spacing:1px;font-weight:600">WORKER LAYER</span>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box">
+          <div class="arch-box-label orange">JOB INGESTION</div>
+          <div class="arch-box-title">Cron: 4x daily</div>
+          <div class="arch-box-items">
+            Compliance gate (allowlist)<br>
+            Worker pool (max 4 concurrent)<br>
+            Source connectors:<br>
+            ├ Greenhouse (per board)<br>
+            ├ Lever (per site)<br>
+            ├ Ashby (per board)<br>
+            └ RemoteOK (global)<br>
+            <br>
+            Enrich → Dedup → Batch upsert<br>
+            Retry: 3x with exp backoff
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label orange">MATCH RECOMPUTE</div>
+          <div class="arch-box-title">On ingest + profile update</div>
+          <div class="arch-box-items">
+            7 structured rules:<br>
+            • Title match (0.25)<br>
+            • Skills overlap (0.25)<br>
+            • Seniority match (0.15)<br>
+            • Remote preference (0.15)<br>
+            • Location match (0.10)<br>
+            • Employment type (0.05)<br>
+            • Recency boost (0.05)<br>
+            <br>
+            Incremental: new jobs × users<br>
+            Store in match_scores table
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label orange">EMAIL DIGEST</div>
+          <div class="arch-box-title">Cron: daily 8am UTC</div>
+          <div class="arch-box-items">
+            Per user (if prefs allow):<br>
+            • New high-score matches<br>
+            • Pending draft reminders<br>
+            • Status update summary<br>
+            <br>
+            Uses Resend API<br>
+            HTML templates (embedded)<br>
+            Free: 3K emails/month
+          </div>
+        </div>
+      </div>
+
+      <!-- Layer 5: External -->
+      <div style="text-align:center;margin-top:24px;margin-bottom:8px">
+        <span class="tag tag-red" style="font-size:11px;letter-spacing:1px;font-weight:600">EXTERNAL SERVICES</span>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box">
+          <div class="arch-box-label red">ANTHROPIC API</div>
+          <div class="arch-box-title">Claude (Sonnet + Haiku)</div>
+          <div class="arch-box-items">
+            Cover letters (Sonnet)<br>
+            Form answers (Haiku)<br>
+            Match explanations (Haiku)<br>
+            Resume text parsing
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label red">OPENAI API</div>
+          <div class="arch-box-title">GPT-4o-mini</div>
+          <div class="arch-box-items">
+            Job insight extraction<br>
+            Required phrase extraction<br>
+            Skill normalization<br>
+            Fallback provider
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label red">ATS APIs</div>
+          <div class="arch-box-title">Job Sources</div>
+          <div class="arch-box-items">
+            Greenhouse Boards API<br>
+            Lever Postings API<br>
+            Ashby Job Board API<br>
+            RemoteOK JSON API<br>
+            <span style="color:var(--text-dim)">LinkedIn (stub - partner)</span><br>
+            <span style="color:var(--text-dim)">Indeed (stub - partner)</span>
+          </div>
+        </div>
+        <div class="arch-box">
+          <div class="arch-box-label red">RESEND</div>
+          <div class="arch-box-title">Transactional Email</div>
+          <div class="arch-box-items">
+            Magic link auth<br>
+            Welcome email<br>
+            New matches alert<br>
+            Daily digest
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: DATA FLOW ===== -->
+<section class="section" id="data-flow">
+  <div class="section-label">Data Flow</div>
+  <div class="section-title">How Data Moves Through the System</div>
+  <div class="section-desc">Three critical flows: onboarding (data in), job ingestion (jobs in), and application pipeline (value out).</div>
+
+  <div class="data-flow-grid">
+
+    <!-- Flow 1: Onboarding -->
+    <div>
+      <h3 style="font-size:18px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px">
+        <span style="background:var(--accent);color:white;padding:2px 8px;border-radius:4px;font-size:12px;font-family:var(--mono)">FLOW 1</span>
+        User Onboarding → Profile + Resume → Match Scores
+      </h3>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Sign Up (NextAuth magic link)</h4>
+            <p>User enters email → receives magic link → clicks to verify → NextAuth creates session + JWT</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Just-in-Time User Creation</h4>
+            <p>First API call → Go backend sees unknown JWT subject → creates <code>users</code> row with defaults → returns user ID</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Step 1: Basic Info</h4>
+            <p>Name, region, seniority level → <code>PUT /v1/users/me</code> → updates <code>users</code> table</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Step 2: Role Preferences</h4>
+            <p>Multi-select target roles (e.g., "Senior Software Engineer", "Staff Engineer") + freeform input → stored in <code>users.preferred_roles</code> JSONB</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Step 3: Skills & Work Preferences</h4>
+            <p>Tag-based skills input + remote preference + employment type → stored in <code>users.skills</code>, <code>users.remote_pref</code>, <code>users.employment_pref</code></p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Step 4: Resume Upload</h4>
+            <p>Drag-and-drop PDF/DOCX → <code>POST /v1/resumes</code> (multipart) → file uploaded to R2 → text extracted (PDF parser) → stored in <code>resumes.content_text</code> → set as primary</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot blue"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Step 5: AI Follow-Up (optional, progressive)</h4>
+            <p>AI analyzes resume + questionnaire answers → identifies gaps (e.g., "I see Go and Python on your resume but you didn't list them as skills. Should I add them?") → user confirms/adjusts → enriches profile. This step is <strong>skippable</strong> but improves match quality.</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot green"></div></div>
+          <div class="flow-content">
+            <h4>Onboarding Complete → Trigger Match Computation</h4>
+            <p><code>POST /v1/users/me/onboarding</code> → sets <code>users.onboarded = true</code> → triggers matching engine: compute scores for this user × all active jobs → populate <code>match_scores</code> table → redirect to dashboard with personalized job feed</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow 2: Job Ingestion -->
+    <div>
+      <h3 style="font-size:18px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px">
+        <span style="background:var(--orange);color:white;padding:2px 8px;border-radius:4px;font-size:12px;font-family:var(--mono)">FLOW 2</span>
+        Job Ingestion → Enrichment → Match Recompute → Notification
+      </h3>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot orange"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Cron Trigger (4x/day)</h4>
+            <p>Scheduler fires ingestion worker → loads config → instantiates source clients for configured boards/sites</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot orange"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Compliance Gate</h4>
+            <p>Check each source against allowlist → normalize (lowercase, trim, dedup) → block unapproved sources before any HTTP call → log to <code>audit_log</code></p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot orange"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Parallel Fetch (worker pool, max 4)</h4>
+            <p>Each approved source: HTTP GET → parse JSON → map to <code>[]models.Job</code> → retry up to 3x with exponential backoff → partner API errors are non-fatal</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Enrichment Pipeline (per job)</h4>
+            <p>1. AI phrase extraction (replace regex) → 2. Salary parsing from description → 3. Remote type inference → 4. Seniority inference → 5. Dedup fingerprint check → log to <code>audit_log</code></p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Batch Upsert (100/transaction)</h4>
+            <p><code>INSERT ... ON CONFLICT (source, source_job_id) DO UPDATE</code> → idempotent, safe to re-run → mark expired jobs <code>is_active = false</code></p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot blue"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Match Recomputation</h4>
+            <p>For each new/updated job: compute score against all onboarded users → upsert <code>match_scores</code> → invalidate Redis feed cache for affected users</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot green"></div></div>
+          <div class="flow-content">
+            <h4>New Match Notification</h4>
+            <p>If any user has new matches with score ≥ 0.7 → queue email via Resend ("3 new jobs match your profile") → also included in next daily digest</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow 3: Application Pipeline -->
+    <div>
+      <h3 style="font-size:18px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px">
+        <span style="background:var(--green);color:white;padding:2px 8px;border-radius:4px;font-size:12px;font-family:var(--mono)">FLOW 3</span>
+        Application Pipeline → AI Generation → Review → Submit → Track
+      </h3>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Start Application</h4>
+            <p><code>POST /v1/applications { job_id }</code> → check daily limit (Redis counter) → check duplicate (UNIQUE constraint) → get primary resume → create application (status: draft) → log audit event</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>AI Cover Letter Generation</h4>
+            <p>Assemble prompt: job description + user profile + resume text → send to Claude Sonnet → receive cover letter (250-350 words) → cache in Redis (keyed by hash) → store in <code>applications.cover_letter</code></p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>AI Form Answer Generation</h4>
+            <p>If common ATS questions detected in job description → generate answers using Claude Haiku → store in <code>applications.form_answers</code> JSONB</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot blue"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>User Review & Edit</h4>
+            <p>Application workspace: plain textarea for cover letter (user tweaks AI output) + editable form answers + notes field → <code>PATCH /v1/applications/{id}</code> to save</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Submit (Human Approval Required)</h4>
+            <p><code>POST /v1/applications/{id}/submit</code> → state machine validates: must be "draft" → transition to "submitted" → set <code>submitted_at</code> → increment daily counter in Redis → log audit event</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot orange"></div><div class="flow-line"></div></div>
+          <div class="flow-content">
+            <h4>Manual Submission (v1) / Extension Autofill (v1.1)</h4>
+            <p><strong>v1:</strong> User copies cover letter, uploads resume manually on the ATS site.<br><strong>v1.1:</strong> Browser extension detects ATS page → autofills form → user reviews in overlay → approves → extension submits + reports status back to backend</p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-connector"><div class="flow-dot"></div></div>
+          <div class="flow-content">
+            <h4>Status Tracking</h4>
+            <p>User updates status as they progress: submitted → interviewing → offer/rejected → accepted/declined. Each transition validated by state machine, logged as <code>application_event</code>. Visible in tracker board.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: ONBOARDING UI ===== -->
+<section class="section" id="onboarding">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Onboarding Flow</div>
+  <div class="section-desc">Hybrid approach: short questionnaire (4 steps) + resume upload + AI follow-up. Captures intent (preferences) and capability (resume) for optimal matching from day 1.</div>
+
+  <!-- Step 1: Basic Info -->
+  <div class="wireframe-container">
+    <div class="wireframe-title">Step 1 of 5 — Basic Information</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/onboarding</div>
+      </div>
+      <div class="onboarding-layout">
+        <div class="onboarding-card">
+          <div class="onboarding-progress">
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+          </div>
+          <div class="onboarding-heading">Let's get started</div>
+          <div class="onboarding-subheading">Tell us a bit about yourself so we can find the right jobs for you.</div>
+
+          <div class="form-group">
+            <label class="form-label">Your name</label>
+            <input class="form-input" value="Ahmed Tamjid" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Region / Location</label>
+            <input class="form-input" value="Berlin, Germany" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Experience level</label>
+            <div class="chip-select">
+              <div class="chip-option">Junior (0-2 yr)</div>
+              <div class="chip-option">Mid (2-5 yr)</div>
+              <div class="chip-option selected">Senior (5-8 yr)</div>
+              <div class="chip-option">Staff (8+ yr)</div>
+              <div class="chip-option">Principal / Lead</div>
+            </div>
+          </div>
+          <div class="onboarding-actions">
+            <div></div>
+            <button class="btn btn-primary">Continue →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Roles -->
+  <div class="wireframe-container">
+    <div class="wireframe-title">Step 2 of 5 — Target Roles</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/onboarding</div>
+      </div>
+      <div class="onboarding-layout">
+        <div class="onboarding-card">
+          <div class="onboarding-progress">
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+          </div>
+          <div class="onboarding-heading">What roles are you looking for?</div>
+          <div class="onboarding-subheading">Select all that apply, or type your own.</div>
+
+          <div class="form-group">
+            <div class="chip-select">
+              <div class="chip-option selected">Software Engineer</div>
+              <div class="chip-option selected">Backend Engineer</div>
+              <div class="chip-option">Frontend Engineer</div>
+              <div class="chip-option">Full Stack Engineer</div>
+              <div class="chip-option">DevOps / SRE</div>
+              <div class="chip-option selected">Platform Engineer</div>
+              <div class="chip-option">Engineering Manager</div>
+              <div class="chip-option">Data Engineer</div>
+              <div class="chip-option">ML Engineer</div>
+              <div class="chip-option">Product Manager</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Add custom roles</label>
+            <input class="form-input" placeholder="Type a role and press Enter..." readonly>
+            <div class="form-hint">E.g., "AI Engineer", "Staff SRE", "Developer Advocate"</div>
+          </div>
+          <div class="onboarding-actions">
+            <button class="btn btn-secondary">← Back</button>
+            <button class="btn btn-primary">Continue →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Skills + Prefs -->
+  <div class="wireframe-container">
+    <div class="wireframe-title">Step 3 of 5 — Skills & Preferences</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/onboarding</div>
+      </div>
+      <div class="onboarding-layout">
+        <div class="onboarding-card">
+          <div class="onboarding-progress">
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot"></div>
+            <div class="onboarding-dot"></div>
+          </div>
+          <div class="onboarding-heading">Your skills & work preferences</div>
+          <div class="onboarding-subheading">These help us match you with the right opportunities.</div>
+
+          <div class="form-group">
+            <label class="form-label">Key skills</label>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+              <span class="tag tag-purple">Go</span>
+              <span class="tag tag-purple">PostgreSQL</span>
+              <span class="tag tag-purple">React</span>
+              <span class="tag tag-purple">TypeScript</span>
+              <span class="tag tag-purple">Docker</span>
+              <span class="tag tag-purple">REST APIs</span>
+            </div>
+            <input class="form-input" placeholder="Type a skill and press Enter..." readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Remote preference</label>
+            <div class="chip-select">
+              <div class="chip-option selected">Remote only</div>
+              <div class="chip-option">Hybrid</div>
+              <div class="chip-option">On-site</div>
+              <div class="chip-option">Any</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Employment type</label>
+            <div class="chip-select">
+              <div class="chip-option selected">Full-time</div>
+              <div class="chip-option">Contract</div>
+              <div class="chip-option">Part-time</div>
+              <div class="chip-option">Any</div>
+            </div>
+          </div>
+          <div class="onboarding-actions">
+            <button class="btn btn-secondary">← Back</button>
+            <button class="btn btn-primary">Continue →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Resume Upload -->
+  <div class="wireframe-container">
+    <div class="wireframe-title">Step 4 of 5 — Resume Upload</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/onboarding</div>
+      </div>
+      <div class="onboarding-layout">
+        <div class="onboarding-card">
+          <div class="onboarding-progress">
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot"></div>
+          </div>
+          <div class="onboarding-heading">Upload your resume</div>
+          <div class="onboarding-subheading">We'll extract your skills and experience to improve matching. You can add more resumes later.</div>
+
+          <div class="upload-area">
+            <div class="upload-icon">📄</div>
+            <div style="font-weight:600;color:#333;margin-bottom:4px">Drag and drop your resume here</div>
+            <div>or <span style="color:#4f46e5;font-weight:600">browse files</span></div>
+            <div style="margin-top:8px;font-size:11px;color:#aaa">PDF or DOCX, max 5MB</div>
+          </div>
+
+          <div style="margin-top:16px;padding:12px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;display:flex;align-items:center;gap:10px">
+            <span style="font-size:16px">✓</span>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:#166534">Ahmed_Tamjid_Resume_2026.pdf</div>
+              <div style="font-size:11px;color:#888">324 KB · Uploaded just now</div>
+            </div>
+          </div>
+
+          <div class="onboarding-actions">
+            <button class="btn btn-secondary">← Back</button>
+            <button class="btn btn-primary">Continue →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 5: AI Follow-Up -->
+  <div class="wireframe-container">
+    <div class="wireframe-title">Step 5 of 5 — AI Profile Review (Optional)</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/onboarding</div>
+      </div>
+      <div class="onboarding-layout">
+        <div class="onboarding-card">
+          <div class="onboarding-progress">
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+            <div class="onboarding-dot filled"></div>
+          </div>
+          <div class="onboarding-heading">Let's refine your profile</div>
+          <div class="onboarding-subheading">I analyzed your resume and have a few suggestions to improve your matches.</div>
+
+          <div class="ai-chat">
+            <div class="ai-message">
+              <div class="ai-avatar">AI</div>
+              <div class="ai-bubble">
+                I noticed your resume mentions <strong>Elasticsearch</strong>, <strong>Grafana</strong>, and <strong>Laravel</strong> but you didn't list these as skills. Want me to add them?
+                <div class="ai-option-chips">
+                  <div class="ai-option-chip">✓ Add all three</div>
+                  <div class="ai-option-chip">Pick individually</div>
+                  <div class="ai-option-chip">Skip</div>
+                </div>
+              </div>
+            </div>
+            <div class="ai-message">
+              <div class="ai-avatar">AI</div>
+              <div class="ai-bubble">
+                Your resume shows 15 years of experience, but you selected "Senior (5-8 yr)". Would you like to update to <strong>Staff (8+ yr)</strong>?
+                <div class="ai-option-chips">
+                  <div class="ai-option-chip">✓ Update to Staff</div>
+                  <div class="ai-option-chip">Keep Senior</div>
+                </div>
+              </div>
+            </div>
+            <div class="ai-message">
+              <div class="ai-avatar">AI</div>
+              <div class="ai-bubble">
+                I see experience with customer service infrastructure. Want to add <strong>"Infrastructure Engineer"</strong> to your target roles?
+                <div class="ai-option-chips">
+                  <div class="ai-option-chip">✓ Add it</div>
+                  <div class="ai-option-chip">No thanks</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="onboarding-actions">
+            <button class="btn btn-outline">Skip this step</button>
+            <button class="btn btn-success">Complete Setup ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-grid">
+    <div class="info-card">
+      <h4>🔄 Why Hybrid Onboarding?</h4>
+      <p>A resume alone misses intent — maybe the user wants to switch from backend to product. A questionnaire alone misses capability — skills the user forgot to mention. Combining both gives the matching engine the richest signal from day 1.</p>
+    </div>
+    <div class="info-card">
+      <h4>🤖 Why AI Follow-Up?</h4>
+      <p>AI bridges the gap between what users tell us and what their resume reveals. It catches mismatches (senior vs staff), missing skills, and role suggestions — all as gentle, skippable suggestions. Users can always refine later.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: DASHBOARD ===== -->
+<section class="section" id="dashboard">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Dashboard</div>
+  <div class="section-desc">The home screen after onboarding. At-a-glance stats, today's best matches, and quick actions.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Dashboard — Home</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item active"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+          <div class="sidebar-item" style="margin-top:auto;border-top:1px solid #e8e8ee;padding-top:12px"><span class="icon">⚙️</span> Settings</div>
+        </div>
+        <div class="app-main">
+          <div class="page-header">
+            <div>
+              <div class="page-title">Good morning, Ahmed</div>
+              <div class="page-subtitle">You have 2 applications remaining today</div>
+            </div>
+            <button class="btn btn-primary">Browse Jobs →</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-value" style="color:#4f46e5">12</div>
+              <div class="stat-label">New matches today</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">3</div>
+              <div class="stat-label">Drafts pending</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" style="color:#22c55e">8</div>
+              <div class="stat-label">Submitted this week</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" style="color:#f59e0b">2</div>
+              <div class="stat-label">Interviewing</div>
+            </div>
+          </div>
+
+          <div style="font-size:16px;font-weight:600;margin-bottom:14px">Today's Top Matches</div>
+
+          <div class="card">
+            <div class="job-card">
+              <div class="job-card-avatar">S</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Senior Backend Engineer</div>
+                <div class="job-card-company">Stripe · Remote (EU)</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">Go</span>
+                  <span class="tag tag-green">PostgreSQL</span>
+                  <span class="tag tag-gray">Kubernetes</span>
+                  <span class="tag tag-blue">Remote</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-high">92%</span>
+                <span class="job-card-time">2h ago</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="job-card">
+              <div class="job-card-avatar">D</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Staff Platform Engineer</div>
+                <div class="job-card-company">Datadog · Berlin, Germany</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">Go</span>
+                  <span class="tag tag-green">Docker</span>
+                  <span class="tag tag-green">REST APIs</span>
+                  <span class="tag tag-gray">Hybrid</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-high">88%</span>
+                <span class="job-card-time">5h ago</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="job-card">
+              <div class="job-card-avatar">N</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Senior Software Engineer, Infrastructure</div>
+                <div class="job-card-company">Notion · Remote</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">TypeScript</span>
+                  <span class="tag tag-green">React</span>
+                  <span class="tag tag-orange">Rust</span>
+                  <span class="tag tag-blue">Remote</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-mid">74%</span>
+                <span class="job-card-time">1d ago</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: JOB FEED ===== -->
+<section class="section" id="job-feed">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Job Feed</div>
+  <div class="section-desc">Filterable job list sorted by relevance score. Each card shows the match percentage and key tags.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Jobs — Filtered Feed</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/jobs?remote=remote&min_score=0.5</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item active"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+        </div>
+        <div class="app-main">
+          <div class="page-header">
+            <div>
+              <div class="page-title">Jobs</div>
+              <div class="page-subtitle">247 jobs matched · sorted by relevance</div>
+            </div>
+            <input class="form-input" style="width:260px;font-size:13px" placeholder="Search jobs, companies, skills..." readonly>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-chip active">🌍 Remote</div>
+            <div class="filter-chip">Hybrid</div>
+            <div class="filter-chip">On-site</div>
+            <div class="filter-chip" style="border-left:1px solid #ddd;padding-left:16px;margin-left:4px">Senior</div>
+            <div class="filter-chip active">Staff</div>
+            <div class="filter-chip" style="border-left:1px solid #ddd;padding-left:16px;margin-left:4px">Greenhouse</div>
+            <div class="filter-chip">Lever</div>
+            <div class="filter-chip">Ashby</div>
+            <div class="filter-chip">RemoteOK</div>
+            <div class="filter-chip" style="border-left:1px solid #ddd;padding-left:16px;margin-left:4px;color:#4f46e5">Score ≥ 50%</div>
+          </div>
+
+          <div class="card" style="border-left:3px solid #22c55e">
+            <div class="job-card">
+              <div class="job-card-avatar">S</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Senior Backend Engineer</div>
+                <div class="job-card-company">Stripe · Remote (EU) · via Greenhouse</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">Go</span>
+                  <span class="tag tag-green">PostgreSQL</span>
+                  <span class="tag tag-gray">Kubernetes</span>
+                  <span class="tag tag-blue">Remote</span>
+                  <span class="tag tag-gray">Full-time</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-high">92%</span>
+                <span class="job-card-time">2h ago</span>
+                <button class="btn btn-primary btn-sm">Apply →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="border-left:3px solid #22c55e">
+            <div class="job-card">
+              <div class="job-card-avatar">D</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Staff Platform Engineer</div>
+                <div class="job-card-company">Datadog · Berlin · via Lever</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">Go</span>
+                  <span class="tag tag-green">Docker</span>
+                  <span class="tag tag-green">REST APIs</span>
+                  <span class="tag tag-gray">Hybrid</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-high">88%</span>
+                <span class="job-card-time">5h ago</span>
+                <button class="btn btn-primary btn-sm">Apply →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="border-left:3px solid #f59e0b">
+            <div class="job-card">
+              <div class="job-card-avatar">N</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Senior Software Engineer, Infrastructure</div>
+                <div class="job-card-company">Notion · Remote · via Ashby</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">TypeScript</span>
+                  <span class="tag tag-green">React</span>
+                  <span class="tag tag-orange">Rust</span>
+                  <span class="tag tag-blue">Remote</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-mid">74%</span>
+                <span class="job-card-time">1d ago</span>
+                <button class="btn btn-outline btn-sm">View →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="border-left:3px solid #f59e0b">
+            <div class="job-card">
+              <div class="job-card-avatar">R</div>
+              <div class="job-card-body">
+                <div class="job-card-title">Senior Go Developer</div>
+                <div class="job-card-company">Ramp · Remote (US/EU) · via RemoteOK</div>
+                <div class="job-card-meta">
+                  <span class="tag tag-green">Go</span>
+                  <span class="tag tag-orange">gRPC</span>
+                  <span class="tag tag-green">PostgreSQL</span>
+                  <span class="tag tag-blue">Remote</span>
+                </div>
+              </div>
+              <div class="job-card-right">
+                <span class="score-badge score-mid">71%</span>
+                <span class="job-card-time">2d ago</span>
+                <button class="btn btn-outline btn-sm">View →</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="text-align:center;padding:16px;color:#888;font-size:13px">
+            Showing 1-4 of 247 · <span style="color:#4f46e5;font-weight:500">Load more</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: JOB DETAIL ===== -->
+<section class="section" id="job-detail">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Job Detail + Match Explanation</div>
+  <div class="section-desc">Full job description with explainable match scoring — the user sees exactly why this job was recommended.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Job Detail — with Match Breakdown</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/jobs/job_abc123</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item active"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+        </div>
+        <div class="app-main">
+          <div style="margin-bottom:8px"><span style="color:#4f46e5;font-size:12px;font-weight:500;cursor:default">← Back to Jobs</span></div>
+
+          <div class="workspace-cols">
+            <div class="workspace-main">
+              <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:20px">
+                <div class="job-card-avatar" style="width:56px;height:56px;font-size:20px">S</div>
+                <div>
+                  <div style="font-size:20px;font-weight:700;color:#1a1a2e">Senior Backend Engineer</div>
+                  <div style="font-size:14px;color:#666;margin-top:2px">Stripe · Remote (EU) · Full-time</div>
+                  <div style="display:flex;gap:6px;margin-top:8px">
+                    <span class="tag tag-green">Go</span>
+                    <span class="tag tag-green">PostgreSQL</span>
+                    <span class="tag tag-gray">Kubernetes</span>
+                    <span class="tag tag-blue">Remote</span>
+                    <span class="tag tag-gray">Senior</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="font-size:15px;font-weight:600;margin-bottom:10px;color:#1a1a2e">About the Role</div>
+              <div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:20px">
+                We're looking for a Senior Backend Engineer to join our Payments Infrastructure team. You'll design and build the systems that process billions of dollars in payments annually. You'll work closely with product, security, and platform teams to ship reliable, scalable services.<br><br>
+                <strong>What you'll do:</strong><br>
+                • Design and implement core payment processing services in Go<br>
+                • Build and maintain APIs handling millions of requests per day<br>
+                • Improve system reliability and reduce latency across the stack<br>
+                • Collaborate with cross-functional teams on new payment products<br><br>
+                <strong>What we're looking for:</strong><br>
+                • 5+ years of backend engineering experience<br>
+                • Strong proficiency in Go and PostgreSQL<br>
+                • Experience with distributed systems and microservices<br>
+                • Familiarity with Kubernetes and container orchestration
+              </div>
+
+              <div style="display:flex;gap:12px">
+                <button class="btn btn-primary" style="padding:12px 24px;font-size:14px">Start Application →</button>
+                <button class="btn btn-outline">View on Greenhouse ↗</button>
+              </div>
+            </div>
+
+            <div class="workspace-side">
+              <!-- Match Score Panel -->
+              <div style="background:#f8f9fb;border:1px solid #e8e8ee;border-radius:10px;padding:20px;margin-bottom:16px">
+                <div style="text-align:center;margin-bottom:16px">
+                  <div style="font-size:40px;font-weight:700;color:#16a34a">92%</div>
+                  <div style="font-size:12px;color:#888;font-weight:500">MATCH SCORE</div>
+                </div>
+                <div style="border-top:1px solid #e8e8ee;padding-top:12px">
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>Title matches</strong> — "Backend Engineer" in your preferred roles</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>4 of 4 skills match</strong> — Go, PostgreSQL, Docker, REST APIs</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>Seniority matches</strong> — Senior level aligns with your experience</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>Remote</strong> — matches your remote-only preference</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>EU-based</strong> — compatible with your Berlin location</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>Full-time</strong> — matches your employment preference</div>
+                  </div>
+                  <div class="match-reason">
+                    <div class="match-icon pass">✓</div>
+                    <div><strong>Posted 2 hours ago</strong> — very fresh listing</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Job Info -->
+              <div style="background:#f8f9fb;border:1px solid #e8e8ee;border-radius:10px;padding:20px">
+                <div style="font-size:13px;font-weight:600;margin-bottom:10px">Job Info</div>
+                <div style="font-size:12px;color:#666;line-height:2">
+                  <div><strong>Source:</strong> Greenhouse</div>
+                  <div><strong>Posted:</strong> 2 hours ago</div>
+                  <div><strong>Type:</strong> Full-time</div>
+                  <div><strong>Location:</strong> Remote (EU)</div>
+                  <div><strong>Seniority:</strong> Senior</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: APPLICATION WORKSPACE ===== -->
+<section class="section" id="application">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Application Workspace</div>
+  <div class="section-desc">Where the user reviews AI-generated content, makes edits, and approves before submission. Human-in-the-loop at its core.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Application — Cover Letter Review + Edit</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/applications/app_xyz789</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item active"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+        </div>
+        <div class="app-main">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+            <div>
+              <div style="font-size:12px;color:#888;margin-bottom:4px">← Back to Applications</div>
+              <div class="page-title" style="font-size:18px">Senior Backend Engineer · Stripe</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="tag tag-purple">Draft</span>
+              <button class="btn btn-outline btn-sm">Save Draft</button>
+              <button class="btn btn-success">Submit Application ✓</button>
+            </div>
+          </div>
+
+          <div class="workspace-cols">
+            <div class="workspace-main">
+              <!-- Cover Letter -->
+              <div style="margin-bottom:24px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <div style="font-size:14px;font-weight:600">Cover Letter</div>
+                  <button class="btn btn-sm btn-secondary">🔄 Regenerate</button>
+                </div>
+                <div class="textarea-mock">Dear Hiring Manager,
+
+I'm writing to express my strong interest in the Senior Backend Engineer position at Stripe. With over 15 years of software engineering experience and deep expertise in Go and PostgreSQL, I'm excited about the opportunity to contribute to Stripe's Payments Infrastructure team.
+
+In my current role at Omio, I've been designing and building customer service infrastructure systems that handle high-volume operations. I've led the architecture of a bulk refund processing system capable of handling 500-1,000 weekly bookings, demonstrating my ability to build reliable, scalable backend services — directly relevant to Stripe's payment processing challenges.
+
+My technical toolkit aligns closely with your requirements: I work daily with Go, PostgreSQL, Docker, and REST API design. I've also implemented comprehensive API monitoring solutions using Grafana dashboards, covering 48+ APIs — reflecting the kind of observability mindset critical for payment infrastructure.
+
+I'd welcome the opportunity to discuss how my experience building resilient, high-throughput backend systems can contribute to Stripe's mission. Thank you for your consideration.
+
+Best regards,
+Ahmed</div>
+                <div style="font-size:11px;color:#999;margin-top:6px">AI-generated · edit freely before submitting</div>
+              </div>
+
+              <!-- Form Answers -->
+              <div style="margin-bottom:24px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <div style="font-size:14px;font-weight:600">Common Questions</div>
+                  <button class="btn btn-sm btn-secondary">🔄 Regenerate</button>
+                </div>
+
+                <div class="card">
+                  <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px">Are you authorized to work in the EU?</div>
+                  <input class="form-input" value="Yes — I hold permanent residency in Germany." readonly style="font-size:13px">
+                </div>
+
+                <div class="card">
+                  <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px">What is your expected salary range?</div>
+                  <input class="form-input" value="" placeholder="Enter your salary expectation..." readonly style="font-size:13px">
+                  <div class="form-hint">AI didn't pre-fill this — requires your input</div>
+                </div>
+
+                <div class="card">
+                  <div style="font-size:12px;font-weight:600;color:#333;margin-bottom:6px">Why are you interested in this role?</div>
+                  <div class="textarea-mock" style="min-height:60px;font-size:13px">I'm drawn to Stripe's mission of building economic infrastructure for the internet. The scale of payment processing challenges — billions of transactions with zero tolerance for errors — is exactly the kind of engineering problem I thrive on.</div>
+                </div>
+              </div>
+
+              <!-- Notes -->
+              <div>
+                <div style="font-size:14px;font-weight:600;margin-bottom:10px">My Notes</div>
+                <div class="textarea-mock" style="min-height:40px;font-size:13px;background:white">Found via Greenhouse. Sarah from Stripe posted this on LinkedIn. Maybe mention her?</div>
+                <div class="form-hint">Private notes — only visible to you</div>
+              </div>
+            </div>
+
+            <div class="workspace-side">
+              <!-- Resume -->
+              <div style="background:#f8f9fb;border:1px solid #e8e8ee;border-radius:10px;padding:16px;margin-bottom:16px">
+                <div style="font-size:13px;font-weight:600;margin-bottom:10px">Resume</div>
+                <div style="display:flex;align-items:center;gap:10px;padding:10px;background:white;border:1px solid #e8e8ee;border-radius:8px">
+                  <span style="font-size:20px">📄</span>
+                  <div>
+                    <div style="font-size:12px;font-weight:600">Ahmed_Tamjid_Resume_2026.pdf</div>
+                    <div style="font-size:11px;color:#888">Primary resume · 324 KB</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Job Summary -->
+              <div style="background:#f8f9fb;border:1px solid #e8e8ee;border-radius:10px;padding:16px;margin-bottom:16px">
+                <div style="font-size:13px;font-weight:600;margin-bottom:10px">Job Summary</div>
+                <div style="font-size:12px;color:#666;line-height:1.8">
+                  <div><strong>Role:</strong> Senior Backend Engineer</div>
+                  <div><strong>Company:</strong> Stripe</div>
+                  <div><strong>Location:</strong> Remote (EU)</div>
+                  <div style="margin-top:8px"><span class="score-badge score-high" style="font-size:12px">92% match</span></div>
+                </div>
+              </div>
+
+              <!-- Required Phrases Warning -->
+              <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:16px">
+                <div style="font-size:13px;font-weight:600;color:#92400e;margin-bottom:6px">⚠️ Required Phrase Detected</div>
+                <div style="font-size:12px;color:#92400e;line-height:1.6">
+                  This job requires you to include the phrase <strong>"blue sky"</strong> in your cover letter. Make sure it's included before submitting.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: TRACKER ===== -->
+<section class="section" id="tracker">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Application Tracker</div>
+  <div class="section-desc">Kanban-style board showing all applications across status columns. Users drag or click to update status.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Applications — Tracker Board</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/applications</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item active"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+        </div>
+        <div class="app-main" style="background:#f8f9fb">
+          <div class="page-header">
+            <div>
+              <div class="page-title">Applications</div>
+              <div class="page-subtitle">16 total · 2 remaining today</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-secondary btn-sm">Board</button>
+              <button class="btn btn-outline btn-sm">List</button>
+            </div>
+          </div>
+
+          <div class="tracker-cols">
+            <div class="tracker-col">
+              <div class="tracker-col-header" style="border-color:#818cf8">📝 Draft <span class="count">3</span></div>
+              <div class="tracker-card">
+                <div class="tracker-card-title">Staff Platform Engineer</div>
+                <div class="tracker-card-company">Datadog · Berlin</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="score-badge score-high" style="font-size:10px;padding:2px 6px">88%</span>
+                  <span style="font-size:10px;color:#999">Today</span>
+                </div>
+              </div>
+              <div class="tracker-card">
+                <div class="tracker-card-title">Senior Go Developer</div>
+                <div class="tracker-card-company">Ramp · Remote</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="score-badge score-mid" style="font-size:10px;padding:2px 6px">71%</span>
+                  <span style="font-size:10px;color:#999">Yesterday</span>
+                </div>
+              </div>
+              <div class="tracker-card">
+                <div class="tracker-card-title">Backend Engineer</div>
+                <div class="tracker-card-company">Linear · Remote</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="score-badge score-mid" style="font-size:10px;padding:2px 6px">68%</span>
+                  <span style="font-size:10px;color:#999">2d ago</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tracker-col">
+              <div class="tracker-col-header" style="border-color:#3b82f6">📤 Submitted <span class="count">5</span></div>
+              <div class="tracker-card">
+                <div class="tracker-card-title">Senior Backend Engineer</div>
+                <div class="tracker-card-company">Stripe · Remote EU</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="score-badge score-high" style="font-size:10px;padding:2px 6px">92%</span>
+                  <span style="font-size:10px;color:#999">1d ago</span>
+                </div>
+              </div>
+              <div class="tracker-card">
+                <div class="tracker-card-title">Platform Engineer</div>
+                <div class="tracker-card-company">Vercel · Remote</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="score-badge score-high" style="font-size:10px;padding:2px 6px">85%</span>
+                  <span style="font-size:10px;color:#999">3d ago</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tracker-col">
+              <div class="tracker-col-header" style="border-color:#f59e0b">🎤 Interviewing <span class="count">2</span></div>
+              <div class="tracker-card" style="border-color:#fde68a">
+                <div class="tracker-card-title">Senior Software Engineer</div>
+                <div class="tracker-card-company">Figma · Remote EU</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="tag tag-orange" style="font-size:10px">Round 2</span>
+                  <span style="font-size:10px;color:#999">1w ago</span>
+                </div>
+              </div>
+              <div class="tracker-card" style="border-color:#fde68a">
+                <div class="tracker-card-title">Staff Engineer, Payments</div>
+                <div class="tracker-card-company">Shopify · Remote</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="tag tag-orange" style="font-size:10px">Phone screen</span>
+                  <span style="font-size:10px;color:#999">3d ago</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tracker-col">
+              <div class="tracker-col-header" style="border-color:#22c55e">🎉 Offer <span class="count">1</span></div>
+              <div class="tracker-card" style="border-color:#bbf7d0;background:#f0fdf4">
+                <div class="tracker-card-title">Senior Backend Engineer</div>
+                <div class="tracker-card-company">Notion · Remote</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                  <span class="tag tag-green" style="font-size:10px">Offer received</span>
+                  <span style="font-size:10px;color:#999">Today!</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tracker-col">
+              <div class="tracker-col-header" style="border-color:#ef4444">❌ Rejected <span class="count">5</span></div>
+              <div class="tracker-card" style="opacity:0.6">
+                <div class="tracker-card-title">Infrastructure Engineer</div>
+                <div class="tracker-card-company">Cloudflare · Remote</div>
+                <div style="font-size:10px;color:#999;margin-top:4px">2w ago</div>
+              </div>
+              <div class="tracker-card" style="opacity:0.6">
+                <div class="tracker-card-title">Backend Developer</div>
+                <div class="tracker-card-company">GitLab · Remote</div>
+                <div style="font-size:10px;color:#999;margin-top:4px">3w ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: RESUMES ===== -->
+<section class="section" id="resumes">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Resume Manager</div>
+  <div class="section-desc">Upload, label, and manage resumes. One primary resume used by default; additional resumes in v1.1.</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Resumes — Management Page</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/resumes</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item active"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+        </div>
+        <div class="app-main">
+          <div class="page-header">
+            <div>
+              <div class="page-title">Resumes</div>
+              <div class="page-subtitle">1 of 3 resume slots used</div>
+            </div>
+            <button class="btn btn-primary">+ Upload Resume</button>
+          </div>
+
+          <div class="card" style="border-left:3px solid #4f46e5">
+            <div style="display:flex;align-items:center;gap:16px">
+              <span style="font-size:32px">📄</span>
+              <div style="flex:1">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div style="font-size:15px;font-weight:600">Ahmed_Tamjid_Resume_2026.pdf</div>
+                  <span class="tag tag-purple">Primary</span>
+                </div>
+                <div style="font-size:12px;color:#888;margin-top:4px">
+                  Label: General · 324 KB · Uploaded Feb 20, 2026
+                </div>
+                <div style="font-size:12px;color:#888;margin-top:2px">
+                  Focus role: Backend Engineer · Used in 8 applications
+                </div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-outline btn-sm">Edit</button>
+                <button class="btn btn-outline btn-sm">Download</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="upload-area" style="margin-top:16px">
+            <div class="upload-icon">+</div>
+            <div style="font-weight:600;color:#333;margin-bottom:4px">Upload another resume</div>
+            <div style="font-size:12px">Add role-specific variants (e.g., "Frontend CV", "Platform Engineer")</div>
+            <div style="margin-top:8px;font-size:11px;color:#aaa">PDF or DOCX, max 5MB · 2 slots remaining</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION: SETTINGS ===== -->
+<section class="section" id="settings">
+  <div class="section-label">UI Wireframes</div>
+  <div class="section-title">Settings</div>
+  <div class="section-desc">Account management, notification preferences, and GDPR controls (data export, account deletion).</div>
+
+  <div class="wireframe-container">
+    <div class="wireframe-title">Settings — Account & Notifications</div>
+    <div class="wireframe">
+      <div class="browser-chrome">
+        <div class="browser-dots"><span></span><span></span><span></span></div>
+        <div class="browser-url">apply.dev/dashboard/settings</div>
+      </div>
+      <div class="app-layout">
+        <div class="app-sidebar">
+          <div class="sidebar-logo">⚡ Apply</div>
+          <div class="sidebar-item"><span class="icon">🏠</span> Dashboard</div>
+          <div class="sidebar-item"><span class="icon">💼</span> Jobs</div>
+          <div class="sidebar-item"><span class="icon">📝</span> Applications</div>
+          <div class="sidebar-item"><span class="icon">📄</span> Resumes</div>
+          <div class="sidebar-item"><span class="icon">👤</span> Profile</div>
+          <div class="sidebar-item active"><span class="icon">⚙️</span> Settings</div>
+        </div>
+        <div class="app-main">
+          <div class="page-title" style="margin-bottom:24px">Settings</div>
+
+          <!-- Notifications -->
+          <div style="margin-bottom:32px">
+            <div style="font-size:16px;font-weight:600;margin-bottom:14px">Notifications</div>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0">
+                <div>
+                  <div style="font-size:13px;font-weight:600">Daily digest</div>
+                  <div style="font-size:12px;color:#888">Summary of new matches and pending applications</div>
+                </div>
+                <div style="width:40px;height:22px;border-radius:11px;background:#4f46e5;position:relative">
+                  <div style="width:18px;height:18px;border-radius:50%;background:white;position:absolute;top:2px;right:2px"></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0">
+                <div>
+                  <div style="font-size:13px;font-weight:600">New match alerts</div>
+                  <div style="font-size:12px;color:#888">Email when jobs with score ≥ 70% are found</div>
+                </div>
+                <div style="width:40px;height:22px;border-radius:11px;background:#4f46e5;position:relative">
+                  <div style="width:18px;height:18px;border-radius:50%;background:white;position:absolute;top:2px;right:2px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Provider -->
+          <div style="margin-bottom:32px">
+            <div style="font-size:16px;font-weight:600;margin-bottom:14px">AI Preferences</div>
+            <div class="card">
+              <div style="font-size:13px;font-weight:600;margin-bottom:8px">Cover letter style</div>
+              <div class="chip-select">
+                <div class="chip-option selected">Professional</div>
+                <div class="chip-option">Conversational</div>
+                <div class="chip-option">Technical</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Data & Privacy -->
+          <div style="margin-bottom:32px">
+            <div style="font-size:16px;font-weight:600;margin-bottom:14px">Data & Privacy</div>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <div style="font-size:13px;font-weight:600">Export my data</div>
+                  <div style="font-size:12px;color:#888">Download all your data as JSON</div>
+                </div>
+                <button class="btn btn-outline btn-sm">Export</button>
+              </div>
+            </div>
+            <div class="card" style="border-color:#fecaca">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <div style="font-size:13px;font-weight:600;color:#dc2626">Delete account</div>
+                  <div style="font-size:12px;color:#888">Permanently delete your account and all data</div>
+                </div>
+                <button class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">Delete</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Plan -->
+          <div>
+            <div style="font-size:16px;font-weight:600;margin-bottom:14px">Plan</div>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <div style="font-size:13px;font-weight:600">Free Plan</div>
+                  <div style="font-size:12px;color:#888">2 applications per day</div>
+                </div>
+                <span class="tag tag-gray">Current plan</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer style="text-align:center;padding:40px;color:var(--text-dim);font-size:12px;font-family:var(--mono);border-top:1px solid var(--border)">
+  Apply · Architecture & UI Blueprints · v1.0 · February 2026
+</footer>
+
+</body>
+</html>

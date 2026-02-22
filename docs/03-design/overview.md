@@ -56,4 +56,4 @@ graph TB
 
 ## Open Questions
 
-> Tracked in [Discovery](../discovery/). Resolved via [Spikes](../discovery/spikes/) → [ADRs](../decisions/).
+> Tracked in [Discovery](../01-discovery/). Resolved via [Spikes](../01-discovery/spikes/) → [ADRs](../02-decisions/).
