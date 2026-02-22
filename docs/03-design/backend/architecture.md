@@ -6,6 +6,21 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Missing middleware: body size limit, request timeout, security headers | Added to middleware stack (Section 3) |
+| 2 | Shutdown phases 5/6 ambiguity — workers vs AI calls ordering unclear | Clarified: workers finish current job first, then in-flight AI calls are cancelled |
+| 3 | Missing `offer → withdrawn` state transition | Added to state machine and transition rules |
+| 4 | Cover letter described as both sync and async in different sections | Clarified as async-only with polling |
+| 5 | Daily limit race condition — check + increment not atomic | Added atomic Redis INCR + rollback pattern |
+| 6 | Worker health monitoring gap — no visibility into worker liveness | Added worker health note to health checks |
+| 7 | Missing `ErrTimeout` typed error | Added to error types table |
+| 8 | Notification dedup tracking gap | Added cross-reference to data-model match_notifications_sent |
+
+---
+
 ## 1. Overview
 
 Single Go binary serving HTTP API + background workers. Monolith-first — extract services only when a proven scaling bottleneck exists.
@@ -80,15 +95,19 @@ Onion order: outermost runs first on request, last on response.
 | 1 | Recovery | Catch panics, return 500, log stack trace + Sentry |
 | 2 | Request ID | Generate UUID v4, set `X-Request-ID` header, add to context |
 | 3 | Logger | Structured JSON: method, path, status, duration, user_id, request_id |
-| 4 | CORS | Allow frontend origin, credentials, standard headers |
-| 5 | Rate Limit | Redis-backed sliding window, per-user + per-IP |
-| 6 | Auth | Validate JWT from NextAuth, extract user ID. Skip public routes |
+| 4 | Request Timeout | Context deadline: 30s for standard routes, 60s for AI-tier routes. Returns 504 on timeout. |
+| 5 | Body Size Limit | `http.MaxBytesReader`: 1MB for JSON endpoints, 5MB for multipart (resume upload). Returns 413 on exceed. |
+| 6 | Security Headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` |
+| 7 | CORS | Allow frontend origin, credentials, standard headers |
+| 8 | Rate Limit | Redis-backed sliding window, per-user + per-IP |
+| 9 | Auth | Validate JWT from NextAuth, extract user ID. Skip public routes |
 
 ```mermaid
 flowchart LR
     REQ([Request]) --> R[Recovery] --> RID[Request ID] --> LOG[Logger]
-    LOG --> CORS[CORS] --> RL[Rate Limit] --> AUTH[Auth] --> H[Handler]
-    H --> AUTH --> RL --> LOG --> RID --> R --> RES([Response])
+    LOG --> TO[Timeout] --> BSL[Body Limit] --> SEC[Sec Headers]
+    SEC --> CORS[CORS] --> RL[Rate Limit] --> AUTH[Auth] --> H[Handler]
+    H --> AUTH --> RL --> CORS --> SEC --> BSL --> TO --> LOG --> RID --> R --> RES([Response])
     style REQ fill:#e8f5e9
     style RES fill:#fff3e0
     style H fill:#e1f5fe
@@ -189,13 +208,14 @@ stateDiagram-v2
     interviewing --> withdrawn : Withdrawn
     offer --> accepted : Accept
     offer --> declined : Decline
+    offer --> withdrawn : Withdrawn
     accepted --> [*]
     declined --> [*]
     rejected --> [*]
     withdrawn --> [*]
 ```
 
-**Transition rules**: `draft` -> `submitted|withdrawn`. `submitted` -> `interviewing|rejected|withdrawn`. `interviewing` -> `offer|rejected|withdrawn`. `offer` -> `accepted|declined`. Terminal states: `accepted`, `declined`, `rejected`, `withdrawn`.
+**Transition rules**: `draft` -> `submitted|withdrawn`. `submitted` -> `interviewing|rejected|withdrawn`. `interviewing` -> `offer|rejected|withdrawn`. `offer` -> `accepted|declined|withdrawn`. Terminal states: `accepted`, `declined`, `rejected`, `withdrawn`.
 
 **Interviewing sub-statuses** (`phone_screen`, `on_site`, `technical`, `final_round`) are stored in `metadata` JSON column. They affect UI display but not state machine transitions.
 
@@ -245,6 +265,8 @@ sequenceDiagram
 ```
 
 **Daily limit**: Redis counter `daily_limit:{user_id}:{date}` (TTL 24h). Incremented on **submit** (not draft creation) so abandoned drafts do not consume allocation. `GET /v1/users/me/daily-limit` returns `{remaining, limit, resets_at}`.
+
+**Race condition prevention**: The check-and-increment uses a single Redis `INCR` call. If the resulting count exceeds the limit, the submit is rejected and the counter is decremented (`DECR`). This avoids the TOCTOU race where two concurrent submits both pass the check but exceed the limit. On Redis failure, the daily limit falls back to `ApplicationStore.CountByUserAndDate()` — a Postgres `SELECT COUNT(*)` within the same transaction as the submit, ensuring consistency.
 
 ---
 
@@ -315,6 +337,7 @@ Centralized in `internal/errs/`. Services return typed errors; handlers translat
 | `ErrConflict` | `conflict` | 409 | Duplicate application to same job |
 | `ErrLimitExceeded` | `limit_exceeded` | 429 | Daily limit or rate limit |
 | `ErrUnavailable` | `unavailable` | 503 | External service down |
+| `ErrTimeout` | `timeout` | 504 | Request exceeded deadline (middleware-enforced) |
 
 ### 8.2 Error Propagation
 
@@ -369,6 +392,8 @@ Readiness response when degraded or shutting down:
 ```
 
 Fly.io uses `/healthz` for restart decisions and `/readyz` for traffic routing. During shutdown, `/readyz` returns 503 immediately so the load balancer drains before HTTP server stops.
+
+**Worker health**: Background workers (cron scheduler, ingestion) are not exposed via health endpoints since they run in the same process. Worker liveness is monitored via structured logs (`ingestion_run_complete`, `digest_job_complete`). If no worker log appears within 2x the expected schedule interval, the alerting threshold triggers. Future: add a `GET /readyz` check for "last successful worker run within expected window".
 
 ---
 

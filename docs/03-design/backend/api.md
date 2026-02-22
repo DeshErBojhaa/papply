@@ -5,6 +5,23 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Onboarding allowlist missing 3 endpoints: `GET /v1/resumes/{id}/parse-status`, `GET /v1/users/me/onboarding/suggestions`, `PUT /v1/resumes/{id}` | Added to allowlist |
+| 2 | JIT provisioning race condition — concurrent first requests can create duplicate users | Added upsert note with ON CONFLICT |
+| 3 | Missing route registrations: extension routes (v1.1), admin routes, onboarding suggestions | Added to route groups |
+| 4 | Application list missing query params (status, sort) | Added to endpoint table |
+| 5 | `total` field contradicts cursor pagination rationale — computing exact count is expensive | Changed to approximate count with note |
+| 6 | Missing `Retry-After` header on 429 rate limit responses | Added to response headers |
+| 7 | Polling strategy for AI generation underspecified | Added polling guidance note |
+| 8 | CORS missing extension origin for v1.1 | Added note about extension origin |
+| 9 | Body size limit not documented | Added body size limits |
+| 10 | Missing PUT for application notes (edit) | Noted as intentional — notes are append-only |
+
+---
+
 ## 1. Overview
 
 The Apply backend exposes a REST/JSON API. All endpoints are prefixed with `/v1/` and served by a single Go binary using `go-chi/chi` v5 as the HTTP router. Authentication uses JWTs issued by NextAuth on the Next.js frontend, validated by Go middleware on every request.
@@ -92,7 +109,9 @@ func authMiddleware(next http.Handler) http.Handler:
     next.ServeHTTP(responseWriter, request.WithContext(ctx))
 ```
 
-The onboarding allowlist includes: `GET /v1/users/me`, `PUT /v1/users/me`, `POST /v1/users/me/onboarding`, `POST /v1/resumes`, `GET /v1/resumes`.
+The onboarding allowlist includes: `GET /v1/users/me`, `PUT /v1/users/me`, `POST /v1/users/me/onboarding`, `GET /v1/users/me/onboarding/suggestions`, `POST /v1/resumes`, `GET /v1/resumes`, `GET /v1/resumes/{id}/parse-status`, `PUT /v1/resumes/{id}`.
+
+**JIT provisioning race condition**: Concurrent first requests from the same user could attempt duplicate inserts. The `userStore.Create` uses `INSERT ... ON CONFLICT (email) DO NOTHING` with a subsequent `SELECT` to handle the race. The unique constraint on `users.email` is the ultimate safeguard.
 
 ### 2.4 Token Refresh Strategy
 
@@ -204,7 +223,7 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 
 | Method | Path | Description | Rate Limit |
 |--------|------|-------------|------------|
-| GET | `/v1/applications` | List my applications (filterable by status) | standard |
+| GET | `/v1/applications` | List my applications (filterable by status, sortable) | standard |
 | POST | `/v1/applications` | Start application (creates draft, triggers AI) | standard |
 | GET | `/v1/applications/{id}` | Application detail with notes + events timeline | standard |
 | PATCH | `/v1/applications/{id}` | Update cover letter, form answers, resume_id | standard |
@@ -212,6 +231,15 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 | POST | `/v1/applications/{id}/status` | Transition status | standard |
 | DELETE | `/v1/applications/{id}` | Withdraw/delete application | standard |
 | GET | `/v1/applications/{id}/events` | Event/timeline history | standard |
+
+**Query parameters for `GET /v1/applications`**:
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `status` | string | Filter by status: `draft`, `submitted`, `interviewing`, `offer`, `accepted`, `declined`, `rejected`, `withdrawn` |
+| `sort` | string | `newest` (default), `oldest`, `status` |
+| `per_page` | int | Results per page (default 20, max 50) |
+| `cursor` | string | Pagination cursor |
 
 ### 3.8 Application Notes
 
@@ -412,6 +440,8 @@ If `resume_id` is omitted, the user's primary resume is used.
 
 The `generation_status` field tracks AI content generation: `pending` -> `generating` -> `complete` | `failed`. The frontend polls `GET /v1/applications/{id}` until generation completes.
 
+**Polling guidance**: Frontend should poll every 2 seconds with exponential backoff after 30 seconds (2s → 4s → 8s, max 15s). Stop polling after 60 seconds and show a "Generation is taking longer than expected" message with a manual refresh button. The backend sets `generation_status: 'failed'` if AI generation doesn't complete within the timeout (15s for cover letters).
+
 ### 4.4 POST /v1/applications/{id}/submit -- Submit Application
 
 **Request**:
@@ -540,7 +570,7 @@ Every list endpoint returns this structure:
 | `pagination.per_page` | int | Requested page size |
 | `pagination.next_cursor` | string\|null | Cursor for the next page; null if no more pages |
 | `pagination.has_more` | bool | Whether more pages exist |
-| `pagination.total` | int | Total count (may be approximate for performance on large tables) |
+| `pagination.total` | int\|null | Approximate total count. Uses `SELECT reltuples FROM pg_class` for large tables (O(1) instead of `COUNT(*)`). Null if unavailable. **Note**: this deliberately contradicts the exact-count semantics that offset pagination would need — cursor pagination doesn't require exact totals, so an approximation is the right tradeoff. |
 
 ### 5.4 Example
 
@@ -702,6 +732,7 @@ HTTP/1.1 429 Too Many Requests
 X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 0
 X-RateLimit-Reset: 1708906500
+Retry-After: 23
 Content-Type: application/json
 
 {
@@ -756,10 +787,12 @@ cors.Handler(cors.Options{
 
 | Setting | Value | Rationale |
 |---------|-------|-----------|
-| Allowed origins | `FRONTEND_URL` env var | Single frontend origin; no wildcards in production |
+| Allowed origins | `FRONTEND_URL` env var (+ `EXTENSION_ORIGIN` in v1.1) | Single frontend origin; no wildcards in production. Extension origin (`chrome-extension://{id}`) added when extension ships. |
 | Allow credentials | `true` | Required for cookies (NextAuth session) |
 | Max age | 3600s | Reduce preflight requests; 1 hour is the practical browser max |
-| Exposed headers | Rate limit + Request ID | Frontend needs these for retry logic and debugging |
+| Exposed headers | Rate limit + Request ID + Retry-After | Frontend needs these for retry logic and debugging |
+
+**Request body limits**: JSON endpoints accept max 1MB (`http.MaxBytesReader`). Resume upload (`POST /v1/resumes`) accepts max 5MB multipart. Exceeding either returns 413 Payload Too Large.
 
 ---
 
@@ -909,6 +942,7 @@ func NewRouter(deps Dependencies) chi.Router {
                 r.Get("/me/stats", getUserStatsHandler)
                 r.Get("/me/daily-limit", getDailyLimitHandler)
                 r.Post("/me/export", requestExportHandler)
+                r.With(aiRateLimitMiddleware).Get("/me/onboarding/suggestions", onboardingSuggestionsHandler)
             })
 
             r.Route("/resumes", func(r chi.Router) {
@@ -962,6 +996,21 @@ func NewRouter(deps Dependencies) chi.Router {
             r.Route("/notifications", func(r chi.Router) {
                 r.Get("/preferences", getNotificationPrefsHandler)
                 r.Put("/preferences", updateNotificationPrefsHandler)
+            })
+
+            // Extension endpoints (v1.1)
+            r.Route("/extensions", func(r chi.Router) {
+                r.Get("/match", extensionMatchHandler)
+                r.Get("/applications/{appId}", extensionAppDataHandler)
+                r.Post("/submissions", extensionSubmissionHandler)
+                r.Post("/autofill-events", extensionAuditHandler)
+                r.Post("/parse-url", extensionParseURLHandler)
+            })
+
+            // Admin endpoints (protected by admin role check)
+            r.Route("/admin", func(r chi.Router) {
+                r.Use(adminOnlyMiddleware)
+                r.Post("/ingestion/trigger", triggerIngestionHandler)
             })
         })
     })
