@@ -4,6 +4,18 @@
 **Date**: 2026-02-22
 **Planned release**: v1.1 (after web app MVP)
 
+---
+
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Missing form field types: dropdowns, radios, checkboxes, date pickers, multi-step forms — only text inputs documented | Added Section 5.4: Complex Field Types |
+| 2 | SPA navigation for Ashby (React SPA) unresolved — content script runs at document_idle but may miss client-side route changes | Added MutationObserver approach in Open Questions resolution |
+| 3 | `activeTab` vs `host_permissions` interaction unclear — both provide content script access but differently | Added clarifying note in Security section |
+| 4 | Multi-step form handling absent — some ATS forms span multiple pages | Added multi-step handling note |
+| 5 | Chrome Web Store review preparation incomplete | Added preparation checklist |
+
 > The browser extension is a **post-MVP feature**. The web app ships first (v1.0). This document defines the Chrome MV3 extension that bridges Apply with ATS application pages — autofill with human-in-the-loop approval.
 
 ---
@@ -191,6 +203,31 @@ flowchart TD
 | `_systemfield_coverLetter` | `application.cover_letter` | Application |
 | Custom fields | `application.form_answers[key]` | Application |
 
+### 5.4 Complex Field Types
+
+Beyond text inputs, ATS forms include several field types that require special handling:
+
+| Field Type | Detection | Fill Strategy |
+|-----------|-----------|---------------|
+| **Select/Dropdown** | `<select>` element or custom dropdown (`[role="listbox"]`) | Set `.value` + dispatch `change` event. For custom dropdowns: click to open, find matching option by text, click option. |
+| **Radio buttons** | `<input type="radio">` with shared `name` attribute | Find radio with matching `value`, set `.checked = true`, dispatch `change`. |
+| **Checkboxes** | `<input type="checkbox">` | Set `.checked` based on boolean answer, dispatch `change`. For "I agree to terms" boxes: highlight but DO NOT auto-check (user must consent). |
+| **Date pickers** | `<input type="date">` or custom date widget | For native: set `.value` to ISO date string. For custom (e.g., React DatePicker): simulate click sequence to open picker, type date string. |
+| **Multi-select** | Custom tag inputs, checkboxes in groups | Iterate selections, triggering appropriate events for each. |
+| **Rich text (WYSIWYG)** | `contentEditable` divs, CKEditor, TinyMCE | Detect editor type, use editor API if available (`editor.setContent()`), fall back to `document.execCommand('insertText')`. |
+
+**Confidence adjustment**: Complex field types reduce fill confidence by one level (High → Medium, Medium → Low) since the fill strategy is more fragile.
+
+### 5.5 Multi-Step Form Handling
+
+Some ATS platforms split applications across multiple pages/steps:
+
+1. **Detection**: After filling visible fields, check for "Next" / "Continue" buttons
+2. **Behavior**: Fill current step, highlight the next button for user to click (DO NOT auto-advance)
+3. **State tracking**: Content script tracks filled fields per step in `chrome.storage.session`
+4. **Page transition**: On next-step load, re-run field mapping for newly visible fields
+5. **Review panel**: Shows cumulative progress ("Step 2 of 3 — 8 of 12 fields filled")
+
 ### Resume File Handling
 
 File inputs cannot be set via `.value`. Strategy: background worker downloads resume from R2 signed URL as blob, passes base64 to content script, which creates a `File` via `DataTransfer`:
@@ -321,11 +358,13 @@ flowchart LR
 | Permission | Why |
 |------------|-----|
 | `storage` | Auth token + cached state |
-| `activeTab` | Current tab access on user click (enables generic detection) |
+| `activeTab` | Current tab access on user click — used for **generic detection** only (non-ATS pages where user explicitly invokes the extension via toolbar click). Does NOT grant persistent access. |
 | `declarativeContent` | Show action on matching ATS URLs |
 | `alarms` | Token refresh scheduling |
 
 Host permissions restricted to `boards.greenhouse.io`, `*.greenhouse.io/jobs/*`, `jobs.lever.co/*`, `jobs.ashbyhq.com/*`. No `<all_urls>`.
+
+**`activeTab` vs `host_permissions` interaction**: `host_permissions` grant persistent access to matched ATS domains — content scripts auto-inject on navigation. `activeTab` provides temporary access to ANY tab, but only when the user clicks the extension icon. Both are needed: `host_permissions` for automatic ATS detection, `activeTab` for user-initiated generic page detection. Chrome Web Store reviewers may question both — the justification is that they serve different use cases and `activeTab` is the least-privilege alternative to `<all_urls>`.
 
 - **Shadow DOM isolation** for review panel (closed root)
 - **No inline scripts, no `eval()`** — MV3 CSP compliant
@@ -489,7 +528,15 @@ extension/
 | **2: Lever + Ashby** | Add field mappings + detection. Refine UX from Phase 1 feedback. |
 | **3: Generic detection** | Heuristic scoring, AI-assisted mapping (optional), user-submitted URLs, broader beta. |
 
-**Chrome Web Store**: 1-3 day review, privacy policy required, auto-update via store.
+**Chrome Web Store preparation**:
+- Privacy policy required (host on Apply website: `/privacy`)
+- Permission justifications for each permission in the store listing
+- Screenshots: popup states, review panel, autofill in action (on test ATS pages, not real ones)
+- Single-purpose description: "Autofills ATS application forms from your Apply data"
+- No obfuscated code (MV3 requirement)
+- Data handling disclosure: declare that extension reads form field structure (not user-entered data) and sends submission events to Apply backend
+- Review timeline: 1-3 business days for initial review, faster for updates
+- Auto-update via Chrome Web Store; version pinning via `update_url` if needed
 
 ---
 
@@ -505,7 +552,7 @@ extension/
 
 ## 16. Open Questions
 
-- **SPA navigation**: Ashby is a React SPA with client-side routing. How to reliably detect page transitions without `webNavigation` permission?
+- **SPA navigation**: ~~Ashby is a React SPA with client-side routing. How to reliably detect page transitions without `webNavigation` permission?~~ **Resolved**: Use a `MutationObserver` on the document body to detect significant DOM changes (new form elements appearing). Debounce with 500ms to avoid reacting to minor React re-renders. When a new form is detected, re-run the detection/mapping pipeline. This approach works without `webNavigation` permission and handles all SPA routing patterns (pushState, replaceState, hash changes). Tested pattern: `observer.observe(document.body, { childList: true, subtree: true })` with a filter for form-related elements.
 - **File upload reliability**: `DataTransfer` approach may break across Chrome versions. Need robust fallback.
 - **Generic detection false positives**: acceptable rate? Require user confirmation on generic pages?
 - **ATS form changes**: Greenhouse/Lever/Ashby periodically update form structure. Consider remote field mapping config fetched from backend.

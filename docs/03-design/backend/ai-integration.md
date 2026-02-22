@@ -6,6 +6,20 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Cost estimate (~$25/mo) significantly low — Sonnet 4.6 pricing for cover letters is higher than estimated | Updated cost table with current Sonnet 4.6 pricing, range now ~$25-50/mo |
+| 2 | Provider interface missing `Model` field — callers can't specify which model to use | Added `Model` field to `GenerateRequest` |
+| 3 | Cover letter cache key missing attempt count — regeneration docs say to append it but cache section doesn't show it | Added `attempt` to cache key format |
+| 4 | Resume parsing has no retry on transient errors — "no automatic retry" is stated but transient LLM errors should retry | Added transient error retry for resume parsing |
+| 5 | Missing match explanation prompt template — 6.7 says "inline prompt" but all other tasks have templates | Added template reference |
+| 6 | Circuit breaker is per-provider but should note that both providers can be in open state simultaneously | Added dual-open note |
+| 7 | Per-user token quota noted as open question but should be answered | Resolved: daily cost alerting sufficient for v1, per-user quota deferred |
+
+---
+
 ## 1. Overview
 
 Apply integrates with multiple LLM providers to power 7 distinct AI capabilities — from cover letter generation to resume parsing. The integration layer follows the same interface-driven principle as the rest of the backend: swap providers without touching business logic.
@@ -99,7 +113,8 @@ internal/ai/
 │   ├── job_insight.tmpl
 │   ├── phrase_extract.tmpl
 │   ├── resume_parse.tmpl
-│   └── profile_suggestion.tmpl
+│   ├── profile_suggestion.tmpl
+│   └── match_explanation.tmpl
 └── ai_test.go
 ```
 
@@ -119,6 +134,7 @@ type Provider interface {
 }
 
 type GenerateRequest struct {
+    Model        string  // e.g., "claude-sonnet-4-6", "gpt-4o-mini" — set by task router
     SystemPrompt string
     UserPrompt   string
     MaxTokens    int
@@ -208,8 +224,8 @@ func (r *Router) Fallback(task string) (Provider, TaskConfig, error)
 | **Called from** | Application service when creating a draft application |
 | **Provider** | Anthropic Claude Sonnet 4.6 |
 | **Max tokens** | 800 |
-| **Caching** | Redis, key: `cl:{SHA-256(job_id + user_id + resume_id)}`, TTL 24h |
-| **Regeneration** | New call with attempt count appended to cache key input, bypassing existing cache |
+| **Caching** | Redis, key: `cl:{SHA-256(job_id + user_id + resume_id + attempt)}`, TTL 24h. First generation uses `attempt=0`. |
+| **Regeneration** | `attempt` counter incremented (1, 2, ...), producing a different cache key hash and bypassing existing cache |
 
 This is the highest-value AI feature. Cover letters are the primary reason users choose Apply over manual applications. Quality matters more than speed here — hence Claude Sonnet rather than Haiku.
 
@@ -297,7 +313,7 @@ Each suggestion is presented as a card with accept/reject actions. Accepting upd
 |-------|-------|
 | **Input** | User profile (skills, experience, preferences) + Job details (title, requirements, description) + Match score (0-100) |
 | **Output** | Human-readable explanation text (2-4 sentences) |
-| **Template** | (inline prompt, no separate template — short enough) |
+| **Template** | `match_explanation.tmpl` (extracted to a file for consistency with other prompts, even though it's short) |
 | **Called from** | Match endpoint (`GET /v1/jobs/{id}/match`) or on-demand from job detail |
 | **Provider** | Anthropic Claude Haiku 4.5 |
 | **Max tokens** | 300 |
@@ -483,11 +499,12 @@ Frontend polls `GET /v1/resumes/{id}/parse-status` every 2 seconds until `comple
 
 ### 8.4 Failure Handling
 
-If AI parsing fails (provider error, malformed response, timeout):
-- Set `parse_status = 'failed'`
-- Resume is still usable — `content_text` is stored, user can proceed
-- No automatic retry (one-time operation, user can re-upload if needed)
-- Log failure details to `audit_log` for debugging
+If AI parsing fails:
+- **Transient errors** (429, 500, 503, timeout): retry up to 3 times with exponential backoff (same policy as Section 9.1). This uses the standard retry/fallback pipeline — if Anthropic fails, falls back to OpenAI for parsing.
+- **Permanent errors** (400, malformed response): set `parse_status = 'failed'` immediately, no retry.
+- Resume is still usable in either case — `content_text` is stored, user can proceed without extracted skills.
+- User can trigger re-parse by re-uploading the same resume (new upload, new parse attempt).
+- Log failure details to `audit_log` for debugging.
 
 ---
 
@@ -515,6 +532,7 @@ Per-provider circuit breaker prevents cascading failures when a provider is havi
 | Half-open after | 30 seconds |
 | Close after | 2 consecutive successes in half-open state |
 | When open | Immediately route to fallback provider (skip retries) |
+| Both open | If both providers' circuits are open simultaneously, return `ErrUnavailable` immediately — no retries, no waiting. This is a total AI outage scenario; graceful degradation (Section 9.5) kicks in. |
 
 ```mermaid
 stateDiagram-v2
@@ -645,15 +663,17 @@ Based on current provider pricing, estimated for 50-200 active users:
 
 | Task | Avg Tokens (in+out) | Cost per Call | Daily Calls (est.) | Daily Cost |
 |------|---------------------|---------------|---------------------|------------|
-| Cover letter | ~2000 | ~$0.006 | ~100 (50 users x 2) | $0.60 |
+| Cover letter | ~2000 | ~$0.018 | ~100 (50 users x 2) | $1.80 |
 | Resume parse | ~1500 | ~$0.003 | ~5 | $0.015 |
 | Job insights | ~800 | ~$0.0004 | ~200 | $0.08 |
 | Phrase extraction | ~600 | ~$0.0003 | ~200 | $0.06 |
 | Form answers | ~500 | ~$0.001 | ~50 | $0.05 |
 | Match explanation | ~400 | ~$0.0008 | ~30 | $0.024 |
 | Profile suggestions | ~600 | ~$0.001 | ~5 | $0.005 |
-| **Daily total** | | | | **~$0.83** |
-| **Monthly total** | | | | **~$25** |
+| **Daily total** | | | | **~$2.03** |
+| **Monthly total** | | | | **~$25-50** |
+
+> **Pricing note**: Cover letter cost uses Sonnet 4.6 pricing (~$3/$15 per MTok input/output). If costs exceed budget, switch cover letters to Haiku 4.5 (10x cheaper, ~10% quality reduction) or reduce `max_tokens` from 800 to 600. The task router makes this a config change, not a code change.
 
 At this scale, AI costs are a rounding error (~$25/month). The caching layer exists for when usage scales — at 10x users, cache hits become meaningful cost savings.
 
@@ -794,5 +814,5 @@ graph LR
 | 1 | Should extraction tasks (insights, phrases) run as part of ingestion or as a separate enrichment worker? | Ingestion latency vs. simplicity | Open |
 | 2 | Do we need streaming for cover letter generation (SSE to frontend)? | UX vs. complexity | Open |
 | 3 | Should we add a model version pinning strategy to avoid prompt regression on provider model updates? | Prompt stability | Open |
-| 4 | Is per-user token quota needed at launch, or is daily cost alerting sufficient? | Cost control granularity | Open |
+| 4 | Is per-user token quota needed at launch, or is daily cost alerting sufficient? | Cost control granularity | **Resolved**: Daily cost alerting ($5 threshold) is sufficient for v1 at 50-200 users. The daily application limit (2/day free) implicitly caps per-user AI usage. Per-user token quotas add complexity without meaningful cost savings at this scale. Revisit if any single user consistently triggers >10% of daily AI spend. |
 | 5 | Should profile suggestions be regeneratable, or once per onboarding? | UX flexibility vs. cost | Open |

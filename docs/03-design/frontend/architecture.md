@@ -6,6 +6,21 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | 17 API client methods missing from Section 8: getApplications, getApplication, deleteApplication, getEvents, generateCoverLetter, generateFormAnswers, getJobInsights, getResumes, getResume, updateResume, deleteResume, downloadResume, completeOnboarding, getOnboardingSuggestions, deleteAccount, exportData, getNotificationPrefs, updateNotificationPrefs | Added missing methods to client table |
+| 2 | 6 TanStack Query keys missing: `['events', appId]`, `['stats']`, `['job-insights', jobId]`, `['notification-prefs']`, `['onboarding-suggestions']`, `['resume', id]` | Added to query key table |
+| 3 | No accessibility (a11y) section — critical for a production app | Added Section 19: Accessibility |
+| 4 | Missing loading/empty states for Profile, Settings, Notes, expired Job | Added to Section 11 |
+| 5 | Daily limit alternative actions unspecified | Added concrete alternatives |
+| 6 | Server vs client component split not specified | Added Section 15.1 |
+| 7 | Lazy loading targets incomplete | Added specific targets |
+| 8 | Bundle size budget absent | Added budget target |
+
+---
+
 ## 1. Overview
 
 The Apply frontend is a Next.js 14+ application using the App Router. Server-side rendering handles the landing page for SEO. All authenticated pages use client components for interactive UI. The design system is built on shadcn/ui + Tailwind CSS for consistent, accessible components. TanStack Query manages all server state with caching, deduplication, and background refetching. Forms use React Hook Form with Zod schemas for type-safe validation. Authentication flows through NextAuth.js v5 with email magic links and OAuth providers.
@@ -198,7 +213,7 @@ flowchart TD
 
     Detail -->|"click Apply"| LimitCheck{Daily limit<br/>reached?}
 
-    LimitCheck -->|"Yes"| LimitScreen["Daily Limit Reached<br/>Countdown timer to reset<br/>Alternative actions"]
+    LimitCheck -->|"Yes"| LimitScreen["Daily Limit Reached<br/>Countdown timer to reset<br/>Actions: Save Job, Browse More,<br/>Review Drafts, Update Profile"]
 
     LimitCheck -->|"No"| Generating["/dashboard/applications/[id]<br/>Generating State<br/>AI creating cover letter<br/>Progress indicator"]
 
@@ -266,6 +281,12 @@ All server data flows through TanStack Query hooks. Query keys are structured ar
 | `['resumes']` | `GET /v1/resumes` | 5 min | After upload | No |
 | `['resume-parse', id]` | `GET /v1/resumes/{id}/parse-status` | — | Poll 2s while parsing | No |
 | `['profile']` | `GET /v1/users/me` | 10 min | No | No |
+| `['stats']` | `GET /v1/users/me/stats` | 5 min | On window focus | No |
+| `['events', appId]` | `GET /v1/applications/{id}/events` | 5 min | On mutation | No |
+| `['job-insights', jobId]` | `POST /v1/jobs/{id}/insights` | 30 min | No | No |
+| `['resume', id]` | `GET /v1/resumes/{id}` | 10 min | No | No |
+| `['notification-prefs']` | `GET /v1/notifications/preferences` | 10 min | No | No |
+| `['onboarding-suggestions']` | `GET /v1/users/me/onboarding/suggestions` | — | Once | No |
 
 ### 7.2 Client State (Minimal)
 
@@ -333,6 +354,26 @@ The API client is a typed wrapper around `fetch` that handles authentication, er
 | `getResumeParseStatus(id)` | `GET /v1/resumes/{id}/parse-status` | Poll AI parsing progress |
 | `getProfile()` | `GET /v1/users/me` | Current user profile |
 | `updateProfile(data)` | `PUT /v1/users/me` | Update profile fields |
+| `deleteAccount()` | `DELETE /v1/users/me` | Delete account + all data (GDPR) |
+| `exportData()` | `POST /v1/users/me/export` | Request GDPR data export |
+| `completeOnboarding()` | `POST /v1/users/me/onboarding` | Complete onboarding, trigger matches |
+| `getOnboardingSuggestions()` | `GET /v1/users/me/onboarding/suggestions` | AI profile suggestions |
+| `getUserStats()` | `GET /v1/users/me/stats` | Dashboard statistics |
+| `getApplications(params)` | `GET /v1/applications` | List applications with filters |
+| `getApplication(id)` | `GET /v1/applications/{id}` | Application detail with timeline |
+| `deleteApplication(id)` | `DELETE /v1/applications/{id}` | Withdraw/delete application |
+| `getEvents(appId)` | `GET /v1/applications/{id}/events` | Application event timeline |
+| `deleteNote(appId, noteId)` | `DELETE /v1/applications/{id}/notes/{nid}` | Delete a note |
+| `generateCoverLetter(appId)` | `POST /v1/applications/{id}/generate-cover-letter` | Regenerate cover letter |
+| `generateFormAnswers(appId)` | `POST /v1/applications/{id}/generate-form-answers` | Generate form answers |
+| `getJobInsights(jobId)` | `POST /v1/jobs/{id}/insights` | AI job insights |
+| `getResumes()` | `GET /v1/resumes` | List all resumes |
+| `getResume(id)` | `GET /v1/resumes/{id}` | Resume metadata |
+| `updateResume(id, data)` | `PUT /v1/resumes/{id}` | Update label, focus role, primary |
+| `deleteResume(id)` | `DELETE /v1/resumes/{id}` | Delete resume + R2 file |
+| `downloadResume(id)` | `GET /v1/resumes/{id}/download` | Get signed download URL |
+| `getNotificationPrefs()` | `GET /v1/notifications/preferences` | Notification preferences |
+| `updateNotificationPrefs(data)` | `PUT /v1/notifications/preferences` | Update preferences |
 
 The client is a class wrapping `fetch` with automatic `Authorization: Bearer <jwt>` injection, JSON parsing, and typed error handling (`ApiError` with status, message, code). It lives in `lib/api.ts`.
 
@@ -542,6 +583,10 @@ Every data-dependent page renders a shimmer skeleton matching the real layout to
 | Tracker | Empty board illustration | "No applications yet" | Browse Jobs |
 | Job Feed (filtered) | No results icon | "No matches found" — filters may be too narrow | Clear Filters, Adjust Your Profile |
 | Resumes | Upload illustration | "No resumes uploaded" | Upload Resume |
+| Profile | — | N/A (profile always exists after onboarding) | — |
+| Settings | — | N/A (settings page always has content) | — |
+| Notes (application detail) | Notepad icon | "No notes yet — add your first note" | Focus note input |
+| Expired Job | Warning icon | "This job is no longer active" | Browse Active Jobs |
 
 ### 11.3 Error States
 
@@ -644,14 +689,17 @@ Errors captured by boundaries are reported to Sentry (or equivalent) with:
 
 | Strategy | Implementation |
 |----------|---------------|
+| Server components | Landing page (`/`), root layout, dashboard layout shell (sidebar, header) — no client interactivity needed |
+| Client components | All `use client` pages under `/dashboard/*`, `/onboarding/*`, `/auth/*` — require hooks, state, event handlers |
 | SSR | Landing page server-rendered for SEO (meta tags, structured data) |
 | Client navigation | App Router prefetches linked routes on hover |
 | Image optimization | `next/image` for company logos, avatars; WebP with fallback |
-| Code splitting | Dynamic imports for heavy components: kanban board (`tracker-board.tsx`), rich text editor if added |
+| Code splitting | Dynamic imports for heavy components: kanban board (`tracker-board.tsx`), match breakdown chart, resume upload with drag-and-drop, rich text editor if added |
 | Query deduplication | TanStack Query deduplicates concurrent requests for the same query key |
 | Background refetch | Stale data served instantly; fresh data fetched in background |
 | Bundle analysis | `@next/bundle-analyzer` to monitor chunk sizes |
 | Font optimization | `next/font` for self-hosted fonts; no layout shift from font loading |
+| Bundle budget | Target: < 150KB initial JS (gzipped) for authenticated pages. Landing page: < 80KB. Monitor with `@next/bundle-analyzer` on each PR. |
 
 ---
 
@@ -848,7 +896,33 @@ The extension does not share React components with the web app (different render
 
 ---
 
-## 20. Open Questions
+## 20. Accessibility (a11y)
+
+### Standards
+
+Target **WCAG 2.1 AA** compliance. shadcn/ui components are accessible by default (keyboard navigation, ARIA attributes, focus management), which covers ~70% of the work. The remaining effort is in custom components and page-level concerns.
+
+### Key Requirements
+
+| Area | Implementation |
+|------|---------------|
+| **Keyboard navigation** | All interactive elements reachable via Tab. Enter/Space to activate. Escape to close modals/panels. Arrow keys in dropdowns and kanban columns. |
+| **Screen reader support** | Semantic HTML (`nav`, `main`, `article`, `section`). ARIA labels on icon-only buttons (bookmark, delete). Live regions (`aria-live="polite"`) for toast notifications and AI generation status updates. |
+| **Focus management** | Focus trapped in modals (confirm dialog, delete confirm). Focus returns to trigger element on modal close. Auto-focus on first input in forms. Skip-to-main-content link. |
+| **Color contrast** | All text meets 4.5:1 contrast ratio (AA). Score badge colors (green/amber/gray) tested against both light and dark backgrounds. |
+| **Motion** | Respect `prefers-reduced-motion` — disable skeleton shimmer animations, toast slide-in, and loading spinners in favor of static indicators. |
+| **Forms** | Labels associated with inputs via `htmlFor`. Error messages linked via `aria-describedby`. Required fields marked with `aria-required`. |
+| **Images** | Company logos have alt text (`"Acme Corp logo"`). Decorative icons use `aria-hidden="true"`. |
+
+### Testing
+
+- **Automated**: `eslint-plugin-jsx-a11y` in CI catches common violations
+- **Manual**: Keyboard-only navigation test for each key flow (onboarding, apply, tracker)
+- **Screen reader**: Test with VoiceOver (macOS) for critical paths before launch
+
+---
+
+## 21. Open Questions
 
 1. **State persistence**: Should onboarding wizard state persist across page refreshes (localStorage vs server draft)?
 2. **Real-time updates**: Will the tracker need WebSocket/SSE for live status updates, or is polling sufficient for the initial user base (50-200)?

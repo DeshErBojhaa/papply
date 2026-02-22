@@ -5,6 +5,21 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Missing indexes: `application_events(application_id, created_at)` composite, `match_scores(job_id)` for cascade deletes, `applications(job_id)` for feed joins, `audit_log(entity_type, entity_id)` | Added to indexing strategy and future candidates |
+| 2 | Missing `terms_accepted_at` column on users for GDPR consent tracking | Added column to users schema |
+| 3 | Missing `match_notifications_sent` tracking table — needed to prevent duplicate match alert emails | Added table for notification dedup |
+| 4 | Missing CHECK constraints on enum-like TEXT columns | Added CHECK constraints for status, plan_tier, seniority, remote_pref |
+| 5 | Email encryption strategy undocumented — column-level encryption mentioned in overview but not detailed here | Added encryption note in Section 2.1 |
+| 6 | `last_seen_at` column missing on jobs for source-absent expiry tracking | Added column to jobs schema |
+| 7 | REAL vs NUMERIC for match scores undocumented — REAL has floating-point precision issues | Added note explaining REAL choice |
+| 8 | `application_events` index is single-column but timeline queries need composite | Updated to composite index |
+
+---
+
 ## 1. Overview
 
 The data layer is built on three stores, each serving a distinct purpose:
@@ -41,10 +56,20 @@ CREATE TABLE users (
     remote_pref   TEXT NOT NULL DEFAULT 'any',
     employment_pref TEXT NOT NULL DEFAULT 'any',
     onboarded     BOOLEAN NOT NULL DEFAULT FALSE,
+    terms_accepted_at TIMESTAMPTZ,
     notification_prefs JSONB NOT NULL DEFAULT '{"daily_digest": true, "new_matches": true, "weekly_recap": true}',
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_users_plan_tier CHECK (plan_tier IN ('free', 'paid')),
+    CONSTRAINT chk_users_seniority CHECK (seniority IN ('', 'junior', 'mid', 'senior', 'staff', 'principal')),
+    CONSTRAINT chk_users_remote_pref CHECK (remote_pref IN ('any', 'remote_only', 'hybrid', 'onsite'))
 );
+
+-- Note: email column uses application-level encryption (AES-256-GCM) before storage.
+-- The encryption key is derived from a per-environment secret (EMAIL_ENCRYPTION_KEY env var).
+-- Encrypted emails are stored as base64-encoded ciphertext. Lookup by email uses a
+-- deterministic HMAC-SHA256 index column (email_hash) for WHERE clauses.
 
 -- Resumes
 CREATE TABLE resumes (
@@ -91,9 +116,12 @@ CREATE TABLE jobs (
     posted_at       TIMESTAMPTZ,
     expires_at      TIMESTAMPTZ,
     ingested_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
 
+    CONSTRAINT chk_jobs_remote_type CHECK (remote_type IN ('', 'remote', 'hybrid', 'onsite')),
+    CONSTRAINT chk_jobs_employment_type CHECK (employment_type IN ('', 'full_time', 'contract', 'part_time', 'freelance')),
     UNIQUE(source, source_job_id)
 );
 CREATE INDEX idx_jobs_source ON jobs(source);
@@ -138,10 +166,12 @@ CREATE TABLE applications (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
+    CONSTRAINT chk_applications_status CHECK (status IN ('draft', 'submitted', 'interviewing', 'offer', 'accepted', 'declined', 'rejected', 'withdrawn')),
     UNIQUE(user_id, job_id)
 );
 CREATE INDEX idx_applications_user_id ON applications(user_id);
 CREATE INDEX idx_applications_status ON applications(user_id, status);
+CREATE INDEX idx_applications_job_id ON applications(job_id);
 CREATE INDEX idx_applications_submitted ON applications(user_id, submitted_at)
     WHERE submitted_at IS NOT NULL;
 
@@ -164,7 +194,7 @@ CREATE TABLE application_events (
     metadata        JSONB NOT NULL DEFAULT '{}',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX idx_app_events_app_id ON application_events(application_id);
+CREATE INDEX idx_app_events_app_id ON application_events(application_id, created_at DESC);
 
 -- Audit Log (system-wide compliance trail)
 CREATE TABLE audit_log (
@@ -179,7 +209,24 @@ CREATE TABLE audit_log (
 );
 CREATE INDEX idx_audit_log_user ON audit_log(user_id);
 CREATE INDEX idx_audit_log_action ON audit_log(action, created_at DESC);
+CREATE INDEX idx_audit_log_entity ON audit_log(entity_type, entity_id);
+
+-- Match Score additional index for cascade delete performance
+CREATE INDEX idx_match_scores_job_id ON match_scores(job_id);
+
+-- Match Notification Dedup (prevents duplicate match alert emails)
+CREATE TABLE match_notifications_sent (
+    id            TEXT PRIMARY KEY,
+    user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    job_id        TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    sent_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE(user_id, job_id)
+);
+CREATE INDEX idx_match_notif_user ON match_notifications_sent(user_id, sent_at DESC);
 ```
+
+> **REAL vs NUMERIC for match scores**: `match_scores.score` uses `REAL` (4-byte float) rather than `NUMERIC`. At our precision needs (scores displayed as percentages like "92%"), REAL's ~7 decimal digits of precision is more than sufficient. REAL is faster for arithmetic comparisons in index scans and uses half the storage of `NUMERIC(5,4)`. If sub-percentage precision becomes important (e.g., for tiebreaking), migrate to `NUMERIC` in a future migration.
 
 ### 2.2 Entity Relationship Diagram
 
@@ -197,6 +244,7 @@ erDiagram
         TEXT remote_pref
         TEXT employment_pref
         BOOLEAN onboarded
+        TIMESTAMPTZ terms_accepted_at
         JSONB notification_prefs
         TIMESTAMPTZ created_at
         TIMESTAMPTZ updated_at
@@ -244,6 +292,7 @@ erDiagram
         TIMESTAMPTZ posted_at
         TIMESTAMPTZ expires_at
         TIMESTAMPTZ ingested_at
+        TIMESTAMPTZ last_seen_at
         TIMESTAMPTZ updated_at
         BOOLEAN is_active
     }
@@ -382,9 +431,13 @@ poolConfig.ConnConfig.ConnectTimeout = 5 * time.Second // Fail fast on connectio
 | `idx_applications_status` | applications | `user_id, status` | Composite B-tree |
 | `idx_applications_submitted` | applications | `user_id, submitted_at` | Partial (WHERE submitted_at IS NOT NULL) |
 | `idx_app_notes_app_id` | application_notes | `application_id, created_at DESC` | Composite B-tree |
-| `idx_app_events_app_id` | application_events | `application_id` | B-tree |
+| `idx_app_events_app_id` | application_events | `application_id, created_at DESC` | Composite B-tree |
+| `idx_applications_job_id` | applications | `job_id` | B-tree |
+| `idx_match_scores_job_id` | match_scores | `job_id` | B-tree |
 | `idx_audit_log_user` | audit_log | `user_id` | B-tree |
 | `idx_audit_log_action` | audit_log | `action, created_at DESC` | Composite B-tree |
+| `idx_audit_log_entity` | audit_log | `entity_type, entity_id` | Composite B-tree |
+| `idx_match_notif_user` | match_notifications_sent | `user_id, sent_at DESC` | Composite B-tree |
 | Unique constraints | users | `email` | Unique B-tree (implicit) |
 | Unique constraints | jobs | `source, source_job_id` | Unique B-tree (implicit) |
 | Unique constraints | saved_jobs | `user_id, job_id` | Unique B-tree (implicit) |
