@@ -8,7 +8,7 @@ Phased delivery breakdown. Each phase maps to milestones and issues in GitHub Pr
 
 ## Workflow
 
-1. Phases defined here after [design](../design/) is stable
+1. Phases defined here after [design](../03-design/) is stable
 2. Each phase → GitHub Project milestone
 3. Tasks within phases → GitHub issues
 4. Iterate: refine estimates, reorder, adjust scope

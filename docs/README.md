@@ -6,11 +6,11 @@ Architecture and design documentation for the Apply service.
 
 ## Sections
 
-- [Discovery](./discovery/) — Scope definition, tech evaluation, POC review, spikes
-- [Decisions](./decisions/) — Architecture Decision Records (ADRs)
-- [Design](./design/) — System architecture, backend, frontend, browser extension
-- [Plans](./plans/) — Phased delivery breakdown
-- [API](./api/) — OpenAPI specs and contracts
+- [Discovery](./01-discovery/) — Scope definition, tech evaluation, POC review, spikes
+- [Decisions](./02-decisions/) — Architecture Decision Records (ADRs)
+- [Design](./03-design/) — System architecture, backend, frontend, browser extension
+- [Plans](./04-plans/) — Phased delivery breakdown
+- [API](./05-api/) — OpenAPI specs and contracts
 
 ## Status
 

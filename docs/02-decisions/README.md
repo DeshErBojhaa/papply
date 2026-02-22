@@ -2,7 +2,7 @@
 
 Decisions made during the design process. Each ADR captures context, the decision, consequences, and alternatives considered.
 
-Fed by findings from [Discovery Spikes](../discovery/spikes/).
+Fed by findings from [Discovery Spikes](../01-discovery/spikes/).
 
 ## Index
 

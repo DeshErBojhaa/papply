@@ -119,7 +119,7 @@ These terms appear throughout the codebase and documentation:
 ### What the POC Is NOT
 
 - **Not production-ready.** No auth, no middleware, no observability, no rate limiting.
-- **Not the final architecture.** The production system is being designed separately in `docs/design/`. This POC is a reference implementation.
+- **Not the final architecture.** The production system is being designed separately in `docs/03-design/`. This POC is a reference implementation.
 - **Not a monolith commitment.** The two-binary split (API + Worker) is a starting point; production may use different service boundaries.
 
 ---
@@ -261,11 +261,11 @@ apply/
 │   └── queue/                    # [INTERFACE] Queue (Enqueue) for async events
 │
 ├── docs/                         # Architecture documentation (separate from POC code)
-│   ├── discovery/                # Scope, tech eval, this POC review, spikes
-│   ├── decisions/                # ADRs
-│   ├── design/                   # System architecture, backend, frontend
-│   ├── plans/                    # Phased delivery
-│   └── api/                      # OpenAPI specs
+│   ├── 01-discovery/             # Scope, tech eval, this POC review, spikes
+│   ├── 02-decisions/             # ADRs
+│   ├── 03-design/                # System architecture, backend, frontend
+│   ├── 04-plans/                 # Phased delivery
+│   └── 05-api/                   # OpenAPI specs
 │
 ├── go.mod                        # 2 direct deps: pgx/v5, testcontainers-go
 ├── Makefile                      # build, test, lint, ci, fmt, tidy

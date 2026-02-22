@@ -110,36 +110,36 @@ The current POC has two binaries (`cmd/api` HTTP server, `cmd/worker` ingestion)
 
 ## Docs Structure
 
-**Flow:** `discovery/` → `decisions/` → `design/` → `plans/` → GitHub Issues
+**Flow:** `01-discovery/` → `02-decisions/` → `03-design/` → `04-plans/` → GitHub Issues
 
 ```
 docs/
-├── README.md                   # Master TOC
-├── discovery/                  # What are we building?
-│   ├── scope.md                # Product scope, features in/out, user journeys
-│   ├── tech-eval.md            # Stack choices, mono vs multi-repo
-│   ├── poc-review.md           # POC evaluation: keep, rethink, drop
-│   └── spikes/                 # Targeted explorations → feed into ADRs
-│       └── README.md           # Spike index with status
-├── decisions/                  # ADRs — answers from spikes
+├── README.md                       # Master TOC
+├── 01-discovery/                   # What are we building?
+│   ├── scope.md                    # Product scope, features in/out, user journeys
+│   ├── tech-eval.md                # Stack choices, mono vs multi-repo
+│   ├── poc-review.md               # POC evaluation: keep, rethink, drop
+│   └── spikes/                     # Targeted explorations → feed into ADRs
+│       └── README.md               # Spike index with status
+├── 02-decisions/                   # ADRs — answers from spikes
 │   └── 000-template.md
-├── design/                     # Architecture blueprints
-│   ├── overview.md             # System-level: how pieces connect
+├── 03-design/                      # Architecture blueprints
+│   ├── overview.md                 # System-level: how pieces connect
 │   ├── backend/
-│   │   ├── architecture.md     # Service boundaries, layers, patterns
-│   │   ├── data-model.md       # Schema, entities, relationships
-│   │   └── api.md              # Endpoints, contracts, auth flow
+│   │   ├── architecture.md         # Service boundaries, layers, patterns
+│   │   ├── data-model.md           # Schema, entities, relationships
+│   │   └── api.md                  # Endpoints, contracts, auth flow
 │   └── frontend/
-│       ├── architecture.md     # App structure, state, routing
-│       └── extension.md        # Browser extension, ATS detection
-├── plans/                      # Phased delivery → GitHub Projects
+│       ├── architecture.md         # App structure, state, routing
+│       └── extension.md            # Browser extension, ATS detection
+├── 04-plans/                       # Phased delivery → GitHub Projects
 │   └── phases.md
-└── api/                        # OpenAPI specs / formal contracts
+└── 05-api/                         # OpenAPI specs / formal contracts
 ```
 
 ### Conventions
-- **ADRs**: `decisions/NNN-short-title.md`, status: `proposed` → `accepted` → `superseded`
-- **Spikes**: `discovery/spikes/NNN-title.md`, status: `exploring` → `concluded` → `parked`
+- **ADRs**: `02-decisions/NNN-short-title.md`, status: `proposed` → `accepted` → `superseded`
+- **Spikes**: `01-discovery/spikes/NNN-title.md`, status: `exploring` → `concluded` → `parked`
 - **Design docs**: problem statement first, Mermaid diagrams, open questions at bottom, status: `draft` → `review` → `final`
 - **Each directory has a README.md** with anchor links to its contents
 

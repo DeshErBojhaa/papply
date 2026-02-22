@@ -1,6 +1,6 @@
 # Design
 
-System architecture and detailed design documents. Written after [discovery](../discovery/) is complete and key [decisions](../decisions/) are made.
+System architecture and detailed design documents. Written after [discovery](../01-discovery/) is complete and key [decisions](../02-decisions/) are made.
 
 ## Documents
 
