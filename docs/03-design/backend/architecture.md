@@ -18,6 +18,8 @@
 | 6 | Worker health monitoring gap — no visibility into worker liveness | Added worker health note to health checks |
 | 7 | Missing `ErrTimeout` typed error | Added to error types table |
 | 8 | Notification dedup tracking gap | Added cross-reference to data-model match_notifications_sent |
+| 9 | Shutdown phases 5/6 ambiguity — unclear if AI timeout extends beyond worker timeout | Clarified: AI timeout is nested within worker timeout |
+| 10 | Upstash command budget — sliding window rate limiter uses 3 commands/req, may exceed free tier | Added budget analysis and fixed-window recommendation |
 
 ---
 
@@ -84,6 +86,8 @@ On `SIGTERM` or `SIGINT`, the shutdown sequence executes in order:
 
 If any phase exceeds its timeout, the context is cancelled and forced termination is logged.
 
+**Phase 5/6 relationship**: Phase 6 (AI calls: 15s) is a nested sub-timeout within Phase 5 (workers: 60s). A worker making an AI call gets up to 60s total, but the AI call's context has a 15s deadline derived from the worker's context. If the AI call times out at 15s, the worker can still clean up within its remaining 45s. The AI timeout never extends beyond the worker timeout.
+
 ---
 
 ## 3. Middleware Stack
@@ -123,6 +127,8 @@ flowchart LR
 | Unauthenticated IP | 30 req/min | `rate:{ip}:{window}` |
 
 Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp). Exceeded: `429` with `Retry-After`.
+
+**Upstash command budget**: The sliding window algorithm uses 3 Redis commands per request (`ZREMRANGEBYSCORE`, `ZADD`, `ZCARD`). At 200 users averaging 50 req/day each = 10K requests × 3 = 30K commands — exceeding the Upstash free tier (10K commands/day). **Mitigation options**: (1) switch to fixed-window counters (1 `INCR` per request, 3x cheaper), (2) upgrade to Upstash Pro ($2/mo for 10K commands/day per paid DB), or (3) increase rate limit window to reduce check frequency. For v1, fixed-window counters are recommended — they're simpler and sufficient at this scale. Reserve sliding window for when burst abuse becomes a real problem.
 
 ### 3.2 CORS
 

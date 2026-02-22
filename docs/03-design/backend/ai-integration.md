@@ -17,6 +17,7 @@
 | 5 | Missing match explanation prompt template — 6.7 says "inline prompt" but all other tasks have templates | Added template reference |
 | 6 | Circuit breaker is per-provider but should note that both providers can be in open state simultaneously | Added dual-open note |
 | 7 | Per-user token quota noted as open question but should be answered | Resolved: daily cost alerting sufficient for v1, per-user quota deferred |
+| 8 | Circuit breaker is per-provider but per-task granularity could prevent false tripping | Added per-task vs per-provider rationale and v2 note |
 
 ---
 
@@ -533,6 +534,8 @@ Per-provider circuit breaker prevents cascading failures when a provider is havi
 | Close after | 2 consecutive successes in half-open state |
 | When open | Immediately route to fallback provider (skip retries) |
 | Both open | If both providers' circuits are open simultaneously, return `ErrUnavailable` immediately — no retries, no waiting. This is a total AI outage scenario; graceful degradation (Section 9.5) kicks in. |
+
+**Per-task vs per-provider granularity**: The circuit breaker is per-provider, not per-task. This means a timeout on resume parsing (20s timeout) could trip the Anthropic circuit and affect cover letter generation, even though the cover letter endpoint (15s timeout) might succeed. This is a deliberate simplification for v1 — separate per-task circuit breakers would require 7 × 2 = 14 breaker instances and complicate monitoring. **v2 consideration**: if specific tasks consistently trip the provider circuit while others would succeed, introduce per-task circuit breakers (keyed by `{provider}:{task}`).
 
 ```mermaid
 stateDiagram-v2
