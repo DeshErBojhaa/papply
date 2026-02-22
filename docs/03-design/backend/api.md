@@ -19,6 +19,12 @@
 | 8 | CORS missing extension origin for v1.1 | Added note about extension origin |
 | 9 | Body size limit not documented | Added body size limits |
 | 10 | Missing PUT for application notes (edit) | Noted as intentional — notes are append-only |
+| 11 | `Retry-After` header not in CORS `ExposedHeaders` — frontend can't read it | Added to ExposedHeaders |
+| 12 | Missing `payload_too_large` error code for body size limit | Added to error codes table |
+| 13 | Dashboard stats endpoint missing response example | Added response example |
+| 14 | No malware scanning note for resume uploads | Added security note with v1.1 plan |
+| 15 | WebSocket vs SSE not compared — SSE is lighter for one-way push | Updated open question with SSE recommendation |
+| 16 | `total` pagination field could be opt-in to save metadata lookups | Added as open question |
 
 ---
 
@@ -171,10 +177,25 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 | PUT | `/v1/users/me` | Update profile (preferences, skills, etc.) | standard |
 | DELETE | `/v1/users/me` | Delete account + all data (GDPR) | standard |
 | POST | `/v1/users/me/onboarding` | Complete onboarding, triggers match computation | standard |
-| GET | `/v1/users/me/stats` | Dashboard stats | standard |
+| GET | `/v1/users/me/stats` | Dashboard stats (see example below) | standard |
 | GET | `/v1/users/me/daily-limit` | Remaining applications today | standard |
 | POST | `/v1/users/me/export` | Request data export (GDPR) | standard |
 | GET | `/v1/users/me/onboarding/suggestions` | AI profile suggestions (onboarding step 5) | ai |
+
+**`GET /v1/users/me/stats` Response**:
+```json
+{
+  "applications_submitted": 12,
+  "currently_interviewing": 2,
+  "offers_received": 1,
+  "new_matches_this_week": 34,
+  "daily_limit": {
+    "remaining": 1,
+    "limit": 2,
+    "resets_at": "2026-02-23T00:00:00Z"
+  }
+}
+```
 
 ### 3.4 Resumes
 
@@ -438,7 +459,7 @@ If `resume_id` is omitted, the user's primary resume is used.
 }
 ```
 
-The `generation_status` field tracks AI content generation: `pending` -> `generating` -> `complete` | `failed`. The frontend polls `GET /v1/applications/{id}` until generation completes.
+The `generation_status` field tracks AI content generation: `pending` -> `generating` -> `complete` | `failed`. This is a **derived field**, not a database column — computed at response time from the application's `cover_letter` value and a Redis `parse_status:{application_id}` key (similar to resume parse tracking). The frontend polls `GET /v1/applications/{id}` until generation completes.
 
 **Polling guidance**: Frontend should poll every 2 seconds with exponential backoff after 30 seconds (2s → 4s → 8s, max 15s). Stop polling after 60 seconds and show a "Generation is taking longer than expected" message with a manual refresh button. The backend sets `generation_status: 'failed'` if AI generation doesn't complete within the timeout (15s for cover letters).
 
@@ -506,6 +527,8 @@ Backend Engineer
 ```
 
 Accepted file types: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (.docx). Max file size: 5MB.
+
+**Security note**: Resume uploads are validated for content type and size. Malware scanning is not included in v1 — the risk is low at 50-200 users with authenticated uploads only. Files are stored in R2 (never executed server-side) and served via signed URLs. For v1.1+, consider ClamAV integration or an upload scanning service if the user base grows.
 
 **Response** (201 Created):
 ```json
@@ -619,6 +642,7 @@ All error responses use a consistent JSON envelope:
 | Conflict | `conflict` | 409 | Duplicate application to same job, duplicate saved job |
 | Limit Exceeded | `limit_exceeded` | 429 | Daily application limit reached |
 | Rate Limited | `rate_limited` | 429 | Too many requests (traffic control) |
+| Payload Too Large | `payload_too_large` | 413 | Request body exceeds size limit (1MB JSON, 5MB multipart) |
 | Unavailable | `unavailable` | 503 | LLM provider down, external service failure |
 
 **Example: Validation Error**
@@ -779,7 +803,7 @@ cors.Handler(cors.Options{
     AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")}, // e.g., "https://apply.fly.dev"
     AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
     AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Request-ID"},
-    ExposedHeaders:   []string{"X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"},
+    ExposedHeaders:   []string{"X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After"},
     AllowCredentials: true,
     MaxAge:           3600, // 1 hour preflight cache
 })
@@ -1110,6 +1134,7 @@ graph LR
 
 ## Open Questions
 
-- **WebSocket for generation status?** Polling works for MVP, but WebSocket push would improve UX for AI generation progress. Evaluate after initial launch based on user feedback.
+- **WebSocket vs SSE for generation status?** Polling works for MVP. SSE (Server-Sent Events) is a lighter alternative to WebSocket for one-way server→client push — simpler to implement (standard HTTP, no protocol upgrade), works through all proxies, and sufficient for progress updates. WebSocket adds bidirectional capability we don't need. **Recommendation**: if polling UX is insufficient, try SSE first before WebSocket.
 - **Batch operations?** No batch endpoints planned. If users need bulk save/unsave or bulk status changes, add `POST /v1/saved-jobs/batch` later.
 - **Public API for integrations?** Not planned. If needed, would require API keys and separate rate limit tiers.
+- **`total` as opt-in?** Currently `pagination.total` uses approximate count via `pg_class.reltuples`. An alternative is making it opt-in via `?include_total=true` query parameter, omitting it by default. This would save the metadata lookup on most requests. Evaluate if total count becomes a performance concern.

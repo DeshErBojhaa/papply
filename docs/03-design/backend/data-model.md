@@ -17,6 +17,11 @@
 | 6 | `last_seen_at` column missing on jobs for source-absent expiry tracking | Added column to jobs schema |
 | 7 | REAL vs NUMERIC for match scores undocumented — REAL has floating-point precision issues | Added note explaining REAL choice |
 | 8 | `application_events` index is single-column but timeline queries need composite | Updated to composite index |
+| 9 | Missing `parse_status` CHECK constraint on resumes | Added CHECK constraint |
+| 10 | `SetPrimary` atomicity — unset old + set new must be in single transaction | Added atomicity note on interface method |
+| 11 | `MaxConnLifetimeJitter` missing — connections may recycle simultaneously causing thundering herd | Added jitter to pool config |
+| 12 | IP address stored as raw text in audit_log but hashed in application_events — inconsistent GDPR treatment | Added hashing note for consistency |
+| 13 | 32-char hex IDs vs ULIDs — sortable IDs improve B-tree performance | Added as open question |
 
 ---
 
@@ -86,6 +91,8 @@ CREATE TABLE resumes (
     extracted_experience_years INTEGER,
     parse_status  TEXT NOT NULL DEFAULT 'pending',
     is_primary    BOOLEAN NOT NULL DEFAULT FALSE,
+
+    CONSTRAINT chk_resumes_parse_status CHECK (parse_status IN ('pending', 'parsing', 'complete', 'failed')),
     usage_count   INTEGER NOT NULL DEFAULT 0,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -204,9 +211,13 @@ CREATE TABLE audit_log (
     entity_type   TEXT NOT NULL DEFAULT '',
     entity_id     TEXT NOT NULL DEFAULT '',
     metadata      JSONB NOT NULL DEFAULT '{}',
-    ip_address    TEXT NOT NULL DEFAULT '',
+    ip_address    TEXT NOT NULL DEFAULT '',  -- Store as hashed (SHA-256) for GDPR; see note below
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Note: ip_address stores SHA-256 hashed IPs for GDPR compliance. Both audit_log
+-- and application_events.metadata should use the same hashing approach for consistency.
+-- Raw IPs are never persisted. Hash is one-way — sufficient for detecting abuse patterns
+-- without storing PII.
 CREATE INDEX idx_audit_log_user ON audit_log(user_id);
 CREATE INDEX idx_audit_log_action ON audit_log(action, created_at DESC);
 CREATE INDEX idx_audit_log_entity ON audit_log(entity_type, entity_id);
@@ -408,6 +419,7 @@ poolConfig, _ := pgxpool.ParseConfig(databaseURL)
 poolConfig.MaxConns = 10                              // Free tier Postgres limit ~20; leave headroom
 poolConfig.MinConns = 2                               // Keep 2 warm connections to avoid cold-start latency
 poolConfig.MaxConnLifetime = 1 * time.Hour            // Recycle connections to pick up DNS/config changes
+poolConfig.MaxConnLifetimeJitter = 5 * time.Minute    // Jitter prevents thundering herd when connections recycle simultaneously
 poolConfig.MaxConnIdleTime = 30 * time.Minute         // Release idle connections back to pool
 poolConfig.HealthCheckPeriod = 1 * time.Minute        // Detect stale connections before use
 poolConfig.ConnConfig.ConnectTimeout = 5 * time.Second // Fail fast on connection issues
@@ -509,7 +521,7 @@ type ResumeStore interface {
     ListByUser(ctx context.Context, userID string) ([]Resume, error)
     Update(ctx context.Context, resume *Resume) error
     Delete(ctx context.Context, id string) error
-    SetPrimary(ctx context.Context, userID string, resumeID string) error
+    SetPrimary(ctx context.Context, userID string, resumeID string) error  // Must be atomic: unset old primary + set new primary in single transaction
     IncrementUsageCount(ctx context.Context, id string) error
 }
 
@@ -846,3 +858,4 @@ Changes from the original architecture document (v1) to the current schema:
 - **Soft deletes**: Current schema uses hard deletes with `ON DELETE CASCADE`. Should any entities support soft delete (`deleted_at` column) for recoverability?
 - **Connection pooling with PgBouncer**: At what user count does a connection pooler between the app and Fly Postgres become necessary?
 - **Redis key namespace**: Should we add a global prefix (e.g., `apply:`) to all Redis keys to avoid collisions if the Upstash instance is shared?
+- **ULIDs vs 32-char hex IDs**: Current schema uses 32-character random hex IDs. ULIDs (Universally Unique Lexicographically Sortable Identifiers) offer sortability (natural time ordering) and better B-tree index performance for recent-row queries. Migration cost is low (same TEXT column, just change the generation function). Evaluate for v1.1 if ID generation becomes a measurable concern.

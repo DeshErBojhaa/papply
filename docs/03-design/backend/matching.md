@@ -19,6 +19,8 @@
 | 7 | Location mapping fragile for compound strings like "Berlin, Germany or Remote" | Added parsing note for compound locations |
 | 8 | `reasons` column naming is ambiguous — stores both reasons and skills_match | Added clarifying note |
 | 9 | Performance numbers inconsistent with overview.md | Reconciled — overview now references this doc |
+| 10 | Worked example penalty wording unclear — "costs 0.05" doesn't show the formula | Reworded with explicit formula |
+| 11 | Concurrent profile update + ingestion race condition undocumented | Added eventual consistency note |
 
 ---
 
@@ -416,7 +418,7 @@ Weights sum to 1.0:
 
 **Final score: 0.95** -- displayed as **"95% Match"**
 
-The only deduction: missing Kubernetes from skills (costs 0.05 on the skills signal, which has 0.25 weight: `0.25 * 0.2 = 0.05` penalty on total score).
+The only deduction: missing Kubernetes from skills. The skills signal scored 0.8 (4/5 match), so the penalty is `0.25 × (1.0 - 0.8) = 0.05` on the total score.
 
 ---
 
@@ -571,6 +573,8 @@ When a user updates any matching-relevant field (`skills`, `preferred_roles`, `s
 3. Invalidate feed cache for user
 
 **Atomic swap**: The delete + insert happens within one Postgres transaction, so concurrent reads either see the old scores or the new scores — never an empty state. If recomputation fails mid-way (e.g., DB error during insert), the transaction rolls back and old scores are preserved. The user sees stale-but-valid scores until the next successful recomputation.
+
+**Eventual consistency during concurrent operations**: If a profile update and a job ingestion trigger simultaneously for the same user, both will compute scores independently. The last transaction to commit wins. This is acceptable — both sets of scores are valid computations on recent data. The worst case is a brief window where scores reflect the old profile against new jobs, which self-corrects on the next profile-triggered recomputation. No locking is needed at this scale.
 
 Profile updates are infrequent (a user might update their profile a few times total), so full recomputation per user is acceptable.
 
