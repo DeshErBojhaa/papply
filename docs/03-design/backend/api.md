@@ -5,6 +5,29 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Onboarding allowlist missing 3 endpoints: `GET /v1/resumes/{id}/parse-status`, `GET /v1/users/me/onboarding/suggestions`, `PUT /v1/resumes/{id}` | Added to allowlist |
+| 2 | JIT provisioning race condition — concurrent first requests can create duplicate users | Added upsert note with ON CONFLICT |
+| 3 | Missing route registrations: extension routes (v1.1), admin routes, onboarding suggestions | Added to route groups |
+| 4 | Application list missing query params (status, sort) | Added to endpoint table |
+| 5 | `total` field contradicts cursor pagination rationale — computing exact count is expensive | Changed to approximate count with note |
+| 6 | Missing `Retry-After` header on 429 rate limit responses | Added to response headers |
+| 7 | Polling strategy for AI generation underspecified | Added polling guidance note |
+| 8 | CORS missing extension origin for v1.1 | Added note about extension origin |
+| 9 | Body size limit not documented | Added body size limits |
+| 10 | Missing PUT for application notes (edit) | Noted as intentional — notes are append-only |
+| 11 | `Retry-After` header not in CORS `ExposedHeaders` — frontend can't read it | Added to ExposedHeaders |
+| 12 | Missing `payload_too_large` error code for body size limit | Added to error codes table |
+| 13 | Dashboard stats endpoint missing response example | Added response example |
+| 14 | No malware scanning note for resume uploads | Added security note with v1.1 plan |
+| 15 | WebSocket vs SSE not compared — SSE is lighter for one-way push | Updated open question with SSE recommendation |
+| 16 | `total` pagination field could be opt-in to save metadata lookups | Added as open question |
+
+---
+
 ## 1. Overview
 
 The Apply backend exposes a REST/JSON API. All endpoints are prefixed with `/v1/` and served by a single Go binary using `go-chi/chi` v5 as the HTTP router. Authentication uses JWTs issued by NextAuth on the Next.js frontend, validated by Go middleware on every request.
@@ -92,7 +115,9 @@ func authMiddleware(next http.Handler) http.Handler:
     next.ServeHTTP(responseWriter, request.WithContext(ctx))
 ```
 
-The onboarding allowlist includes: `GET /v1/users/me`, `PUT /v1/users/me`, `POST /v1/users/me/onboarding`, `POST /v1/resumes`, `GET /v1/resumes`.
+The onboarding allowlist includes: `GET /v1/users/me`, `PUT /v1/users/me`, `POST /v1/users/me/onboarding`, `GET /v1/users/me/onboarding/suggestions`, `POST /v1/resumes`, `GET /v1/resumes`, `GET /v1/resumes/{id}/parse-status`, `PUT /v1/resumes/{id}`.
+
+**JIT provisioning race condition**: Concurrent first requests from the same user could attempt duplicate inserts. The `userStore.Create` uses `INSERT ... ON CONFLICT (email) DO NOTHING` with a subsequent `SELECT` to handle the race. The unique constraint on `users.email` is the ultimate safeguard.
 
 ### 2.4 Token Refresh Strategy
 
@@ -152,10 +177,25 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 | PUT | `/v1/users/me` | Update profile (preferences, skills, etc.) | standard |
 | DELETE | `/v1/users/me` | Delete account + all data (GDPR) | standard |
 | POST | `/v1/users/me/onboarding` | Complete onboarding, triggers match computation | standard |
-| GET | `/v1/users/me/stats` | Dashboard stats | standard |
+| GET | `/v1/users/me/stats` | Dashboard stats (see example below) | standard |
 | GET | `/v1/users/me/daily-limit` | Remaining applications today | standard |
 | POST | `/v1/users/me/export` | Request data export (GDPR) | standard |
 | GET | `/v1/users/me/onboarding/suggestions` | AI profile suggestions (onboarding step 5) | ai |
+
+**`GET /v1/users/me/stats` Response**:
+```json
+{
+  "applications_submitted": 12,
+  "currently_interviewing": 2,
+  "offers_received": 1,
+  "new_matches_this_week": 34,
+  "daily_limit": {
+    "remaining": 1,
+    "limit": 2,
+    "resets_at": "2026-02-23T00:00:00Z"
+  }
+}
+```
 
 ### 3.4 Resumes
 
@@ -204,7 +244,7 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 
 | Method | Path | Description | Rate Limit |
 |--------|------|-------------|------------|
-| GET | `/v1/applications` | List my applications (filterable by status) | standard |
+| GET | `/v1/applications` | List my applications (filterable by status, sortable) | standard |
 | POST | `/v1/applications` | Start application (creates draft, triggers AI) | standard |
 | GET | `/v1/applications/{id}` | Application detail with notes + events timeline | standard |
 | PATCH | `/v1/applications/{id}` | Update cover letter, form answers, resume_id | standard |
@@ -212,6 +252,15 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 | POST | `/v1/applications/{id}/status` | Transition status | standard |
 | DELETE | `/v1/applications/{id}` | Withdraw/delete application | standard |
 | GET | `/v1/applications/{id}/events` | Event/timeline history | standard |
+
+**Query parameters for `GET /v1/applications`**:
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `status` | string | Filter by status: `draft`, `submitted`, `interviewing`, `offer`, `accepted`, `declined`, `rejected`, `withdrawn` |
+| `sort` | string | `newest` (default), `oldest`, `status` |
+| `per_page` | int | Results per page (default 20, max 50) |
+| `cursor` | string | Pagination cursor |
 
 ### 3.8 Application Notes
 
@@ -410,7 +459,9 @@ If `resume_id` is omitted, the user's primary resume is used.
 }
 ```
 
-The `generation_status` field tracks AI content generation: `pending` -> `generating` -> `complete` | `failed`. The frontend polls `GET /v1/applications/{id}` until generation completes.
+The `generation_status` field tracks AI content generation: `pending` -> `generating` -> `complete` | `failed`. This is a **derived field**, not a database column — computed at response time from the application's `cover_letter` value and a Redis `parse_status:{application_id}` key (similar to resume parse tracking). The frontend polls `GET /v1/applications/{id}` until generation completes.
+
+**Polling guidance**: Frontend should poll every 2 seconds with exponential backoff after 30 seconds (2s → 4s → 8s, max 15s). Stop polling after 60 seconds and show a "Generation is taking longer than expected" message with a manual refresh button. The backend sets `generation_status: 'failed'` if AI generation doesn't complete within the timeout (15s for cover letters).
 
 ### 4.4 POST /v1/applications/{id}/submit -- Submit Application
 
@@ -477,6 +528,8 @@ Backend Engineer
 
 Accepted file types: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (.docx). Max file size: 5MB.
 
+**Security note**: Resume uploads are validated for content type and size. Malware scanning is not included in v1 — the risk is low at 50-200 users with authenticated uploads only. Files are stored in R2 (never executed server-side) and served via signed URLs. For v1.1+, consider ClamAV integration or an upload scanning service if the user base grows.
+
 **Response** (201 Created):
 ```json
 {
@@ -540,7 +593,7 @@ Every list endpoint returns this structure:
 | `pagination.per_page` | int | Requested page size |
 | `pagination.next_cursor` | string\|null | Cursor for the next page; null if no more pages |
 | `pagination.has_more` | bool | Whether more pages exist |
-| `pagination.total` | int | Total count (may be approximate for performance on large tables) |
+| `pagination.total` | int\|null | Approximate total count. Uses `SELECT reltuples FROM pg_class` for large tables (O(1) instead of `COUNT(*)`). Null if unavailable. **Note**: this deliberately contradicts the exact-count semantics that offset pagination would need — cursor pagination doesn't require exact totals, so an approximation is the right tradeoff. |
 
 ### 5.4 Example
 
@@ -589,6 +642,7 @@ All error responses use a consistent JSON envelope:
 | Conflict | `conflict` | 409 | Duplicate application to same job, duplicate saved job |
 | Limit Exceeded | `limit_exceeded` | 429 | Daily application limit reached |
 | Rate Limited | `rate_limited` | 429 | Too many requests (traffic control) |
+| Payload Too Large | `payload_too_large` | 413 | Request body exceeds size limit (1MB JSON, 5MB multipart) |
 | Unavailable | `unavailable` | 503 | LLM provider down, external service failure |
 
 **Example: Validation Error**
@@ -702,6 +756,7 @@ HTTP/1.1 429 Too Many Requests
 X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 0
 X-RateLimit-Reset: 1708906500
+Retry-After: 23
 Content-Type: application/json
 
 {
@@ -748,7 +803,7 @@ cors.Handler(cors.Options{
     AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")}, // e.g., "https://apply.fly.dev"
     AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
     AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Request-ID"},
-    ExposedHeaders:   []string{"X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"},
+    ExposedHeaders:   []string{"X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After"},
     AllowCredentials: true,
     MaxAge:           3600, // 1 hour preflight cache
 })
@@ -756,10 +811,12 @@ cors.Handler(cors.Options{
 
 | Setting | Value | Rationale |
 |---------|-------|-----------|
-| Allowed origins | `FRONTEND_URL` env var | Single frontend origin; no wildcards in production |
+| Allowed origins | `FRONTEND_URL` env var (+ `EXTENSION_ORIGIN` in v1.1) | Single frontend origin; no wildcards in production. Extension origin (`chrome-extension://{id}`) added when extension ships. |
 | Allow credentials | `true` | Required for cookies (NextAuth session) |
 | Max age | 3600s | Reduce preflight requests; 1 hour is the practical browser max |
-| Exposed headers | Rate limit + Request ID | Frontend needs these for retry logic and debugging |
+| Exposed headers | Rate limit + Request ID + Retry-After | Frontend needs these for retry logic and debugging |
+
+**Request body limits**: JSON endpoints accept max 1MB (`http.MaxBytesReader`). Resume upload (`POST /v1/resumes`) accepts max 5MB multipart. Exceeding either returns 413 Payload Too Large.
 
 ---
 
@@ -909,6 +966,7 @@ func NewRouter(deps Dependencies) chi.Router {
                 r.Get("/me/stats", getUserStatsHandler)
                 r.Get("/me/daily-limit", getDailyLimitHandler)
                 r.Post("/me/export", requestExportHandler)
+                r.With(aiRateLimitMiddleware).Get("/me/onboarding/suggestions", onboardingSuggestionsHandler)
             })
 
             r.Route("/resumes", func(r chi.Router) {
@@ -962,6 +1020,21 @@ func NewRouter(deps Dependencies) chi.Router {
             r.Route("/notifications", func(r chi.Router) {
                 r.Get("/preferences", getNotificationPrefsHandler)
                 r.Put("/preferences", updateNotificationPrefsHandler)
+            })
+
+            // Extension endpoints (v1.1)
+            r.Route("/extensions", func(r chi.Router) {
+                r.Get("/match", extensionMatchHandler)
+                r.Get("/applications/{appId}", extensionAppDataHandler)
+                r.Post("/submissions", extensionSubmissionHandler)
+                r.Post("/autofill-events", extensionAuditHandler)
+                r.Post("/parse-url", extensionParseURLHandler)
+            })
+
+            // Admin endpoints (protected by admin role check)
+            r.Route("/admin", func(r chi.Router) {
+                r.Use(adminOnlyMiddleware)
+                r.Post("/ingestion/trigger", triggerIngestionHandler)
             })
         })
     })
@@ -1061,6 +1134,7 @@ graph LR
 
 ## Open Questions
 
-- **WebSocket for generation status?** Polling works for MVP, but WebSocket push would improve UX for AI generation progress. Evaluate after initial launch based on user feedback.
+- **WebSocket vs SSE for generation status?** Polling works for MVP. SSE (Server-Sent Events) is a lighter alternative to WebSocket for one-way server→client push — simpler to implement (standard HTTP, no protocol upgrade), works through all proxies, and sufficient for progress updates. WebSocket adds bidirectional capability we don't need. **Recommendation**: if polling UX is insufficient, try SSE first before WebSocket.
 - **Batch operations?** No batch endpoints planned. If users need bulk save/unsave or bulk status changes, add `POST /v1/saved-jobs/batch` later.
 - **Public API for integrations?** Not planned. If needed, would require API keys and separate rate limit tiers.
+- **`total` as opt-in?** Currently `pagination.total` uses approximate count via `pg_class.reltuples`. An alternative is making it opt-in via `?include_total=true` query parameter, omitting it by default. This would save the metadata lookup on most requests. Evaluate if total count becomes a performance concern.

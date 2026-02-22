@@ -6,6 +6,18 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | `fingerprint` column not in data-model.md schema — dedup section references it but DB doesn't store it | Clarified: fingerprint is computed at runtime, not stored. Cross-source dedup uses it for matching only. |
+| 2 | Source-absent expiry tracking needs `last_seen_at` column — referenced here but missing in schema | Added `last_seen_at` to jobs table in data-model.md, referenced here |
+| 3 | AI enrichment concurrency (10 LLM calls) vs worker pool (4 concurrent fetches) — overlap unclear | Clarified: worker pool is for HTTP fetches, AI concurrency is a separate limiter within enrichment |
+| 4 | Admin endpoint `POST /v1/admin/ingestion/trigger` auth undefined | Added: admin auth via role check in JWT claims or dedicated admin API key |
+| 5 | Cross-source merge strategy "first seen wins" is oversimplified — may lose richer data | Added merge strategy note: keep richer data (longer description, more fields populated) |
+
+---
+
 ## 1. Overview
 
 The ingestion pipeline is a **cron-driven background worker** that fetches job listings from 4 ATS platforms (Greenhouse, Lever, Ashby, RemoteOK) four times per day. It is the primary data supply for the entire application -- without it, there are no jobs to match, save, or apply to.
@@ -165,7 +177,7 @@ flowchart LR
 | 5. Seniority Inference | Title + description | `seniority` | Title pattern matching | Empty string |
 | 6. Dedup Fingerprint | Title + company + location | SHA-256 hash | Deterministic | Always succeeds |
 
-**AI stages (1-2)**: GPT-4o-mini, 10s timeout per job, max 10 concurrent LLM calls. If AI fails, the job is saved with empty AI fields -- never dropped. Every LLM call logged to `audit_log`.
+**AI stages (1-2)**: GPT-4o-mini, 10s timeout per job, max 10 concurrent LLM calls (`ENRICHMENT_AI_CONCURRENCY`). This is a **separate concurrency limiter** from the worker pool (Section 11, `INGEST_WORKER_POOL_SIZE=4`). The worker pool controls HTTP fetch parallelism; the AI concurrency semaphore controls LLM call parallelism during enrichment. Both run within the same goroutine-based pipeline but are independently limited. If AI fails, the job is saved with empty AI fields -- never dropped. Every LLM call logged to `audit_log`.
 
 **Rule-based stages (3-5)**:
 - Salary: regex for `$120k-$150k`, `120,000-150,000 USD`, European `60.000-80.000 EUR`, hourly rates
@@ -178,7 +190,13 @@ flowchart LR
 
 **Fingerprint**: `SHA-256(normalize(title) + "|" + normalize(company) + "|" + normalize(location))` where `normalize()` lowercases, trims, and removes company suffixes (Inc., Ltd., GmbH).
 
-**Cross-source**: same job on Greenhouse AND Lever -> same fingerprint. First seen wins the `id`; second source updates metadata but preserves `ingested_at`. Richer data kept when merging.
+**Cross-source**: same job on Greenhouse AND Lever -> same fingerprint. The fingerprint is computed at runtime during enrichment (not stored as a column). When a cross-source duplicate is detected, the merge strategy is:
+1. Keep the existing `id` and `ingested_at` (first-seen wins for identity)
+2. Compare field completeness: keep the richer description (longer text), prefer non-empty fields over empty ones
+3. Update `source` to the most authoritative (official API > scraped) and set `updated_at = NOW()`
+4. Preserve both `source_job_id` entries via the `UNIQUE(source, source_job_id)` constraint — each source retains its own row, but the job detail page deduplicates by fingerprint at query time
+
+> **Note**: Perfect cross-source dedup is hard. Accept some false duplicates (e.g., "San Francisco" vs "SF") rather than false-merge different jobs at different companies with similar titles. Revisit with fuzzy matching in v2.
 
 **Within-source**: `UNIQUE(source, source_job_id)` constraint. On conflict, upsert updates mutable fields (see section 7).
 
@@ -221,8 +239,8 @@ ON CONFLICT (source, source_job_id) DO UPDATE SET
 > **GAP**: Source doc states "inactive after 90 days, deleted after 180" without detailing the mechanism.
 
 **Expiry detection** (two mechanisms):
-1. **Source-absent**: if a job is not returned by its source for 3 consecutive runs (~18 hours), mark `is_active = false`
-2. **Age-based fallback**: jobs with `updated_at` older than 90 days force-marked inactive
+1. **Source-absent**: Each ingestion run updates `jobs.last_seen_at` for every job returned by its source. A separate cleanup step marks jobs as `is_active = false` if `last_seen_at < NOW() - INTERVAL '18 hours'` (approximately 3 missed runs). The `last_seen_at` column was added to the jobs schema in [data-model.md](data-model.md) for this purpose.
+2. **Age-based fallback**: jobs with `updated_at` older than 90 days (`INGEST_EXPIRY_DAYS`) force-marked inactive regardless of source-absent status
 
 **Hard deletion**: jobs inactive for 180+ days permanently deleted. Runs after main ingestion.
 
@@ -364,7 +382,7 @@ With 4 sources, pool size equals source count. As sources grow, the cap prevents
 
 4x daily balances freshness vs API courtesy. Most ATS platforms update a few times daily. Immediate-on-startup ensures fresh deployments have jobs without waiting 6 hours.
 
-**Manual trigger**: `POST /v1/admin/ingestion/trigger` (admin-only) returns `202 Accepted` with run ID.
+**Manual trigger**: `POST /v1/admin/ingestion/trigger` (admin-only) returns `202 Accepted` with run ID. Admin auth is enforced via `adminOnlyMiddleware` which checks for `role: "admin"` in the JWT claims. For v1 with a small user base, admin users are configured via an `ADMIN_USER_IDS` env var (comma-separated user IDs). No self-service admin role assignment.
 
 ---
 

@@ -6,6 +6,24 @@
 
 ---
 
+### Review Changelog
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | Title match token overlap "clamped to 0.5-0.8 range" contradicts scoring table which shows 0.0, 0.3, 0.6, 0.8, 1.0 | Removed clamp language; the scoring table is authoritative |
+| 2 | Seniority scoring is symmetric (over/underqualified penalized equally) — may want asymmetry (overqualified is less penalizing) | Added design rationale for symmetry and noted asymmetry as future option |
+| 3 | Storage row size estimate (~100 bytes) too low — reasons JSONB alone can be 300-500 bytes | Updated to ~500 bytes with corrected storage totals |
+| 4 | No salary signal in v1 — salary data is ingested but not used in scoring | Added acknowledgment and noted as v1.1 candidate signal |
+| 5 | Cache invalidation race: profile update deletes scores then recomputes, but reads during this window see empty scores | Added atomic swap strategy |
+| 6 | Profile update atomicity gap — what if recomputation fails mid-way? | Added transaction boundary note |
+| 7 | Location mapping fragile for compound strings like "Berlin, Germany or Remote" | Added parsing note for compound locations |
+| 8 | `reasons` column naming is ambiguous — stores both reasons and skills_match | Added clarifying note |
+| 9 | Performance numbers inconsistent with overview.md | Reconciled — overview now references this doc |
+| 10 | Worked example penalty wording unclear — "costs 0.05" doesn't show the formula | Reworded with explicit formula |
+| 11 | Concurrent profile update + ingestion race condition undocumented | Added eventual consistency note |
+
+---
+
 ## 1. Overview
 
 The matching engine computes a compatibility score between each user and each job. Version 1 uses **structured rules** — no ML models, no embeddings, no external API calls. Pure deterministic computation on data already in the database.
@@ -105,7 +123,7 @@ The highest-weighted signal alongside skills. Determines whether the job title a
 1. Normalize both sides: lowercase, trim whitespace, strip common noise words ("the", "a", "an")
 2. For each preferred role, compute similarity against the job title:
    - **Exact match** (after normalization): score = 1.0
-   - **Token overlap**: split into words, compute `matched_tokens / max(role_tokens, title_tokens)`. Score = overlap ratio, clamped to 0.5-0.8 range.
+   - **Token overlap**: split into words, compute `matched_tokens / max(role_tokens, title_tokens)`. Score mapped to discrete buckets (see scoring table below).
    - **Fuzzy match**: Levenshtein distance on each token pair. If edit distance <= 2 for any token pair, count as partial match.
 3. Take the **highest score** across all preferred roles (user may have multiple).
 
@@ -213,6 +231,8 @@ Compares the user's self-reported seniority level against the job's seniority le
 
 The gap is absolute — it doesn't matter if the user is overqualified or underqualified. A staff applying for a mid role gets 0.3 just like a mid applying for a staff role.
 
+**Design rationale**: Symmetric scoring is simpler to reason about and test. In practice, overqualified candidates may actually be a better fit than the score suggests (a staff engineer can do senior work), while underqualified is genuinely risky. **Future option**: introduce asymmetric scoring where overqualified gets a softer penalty (e.g., gap=1 overqualified → 0.85 instead of 0.7). This would require tracking direction in the reasons array. Deferred to post-v1 when we have user feedback on match quality.
+
 **UI display:**
 - Exact: `"Seniority level matches"`
 - Adjacent: `"Requires Staff, you're Senior (close match)"`
@@ -275,6 +295,8 @@ Region-based matching. Version 1 uses broad regions, not city-level geocoding.
 
 This mapping is intentionally coarse for v1. V2 may use geocoding APIs.
 
+**Compound location strings**: Job locations like "Berlin, Germany or Remote" or "New York / London" are parsed by splitting on `or`, `/`, `|` and evaluating each part independently. If any part matches the user's region or indicates "remote", the highest score is used. This handles the most common ATS location patterns without requiring a geocoding API.
+
 **UI display:** `"EU region matches"` or `"Job is in US, you're in EU"`
 
 **Edge cases:**
@@ -306,7 +328,16 @@ Simple categorical match.
 
 ---
 
-### 4.7 Recency Boost (weight: 0.05)
+### 4.7 Excluded Signals (v1)
+
+**Salary match** is not included in v1 scoring despite salary data being ingested (`salary_min`, `salary_max`, `salary_currency` on the jobs table). Reasons:
+- Salary data is sparse — many job postings don't include salary ranges
+- User salary expectations are not collected during onboarding (adding this is a UX scope expansion)
+- Scoring a signal that's missing on >50% of jobs would produce noisy results
+
+**v1.1 candidate**: Add salary match as an 8th signal (weight ~0.10, redistributed from title/skills). Requires: (1) add `salary_expectation_min/max` + `salary_currency` to user profile, (2) collect during onboarding step 3, (3) scoring: full match if job range overlaps user range, partial if within 20%, zero if no overlap.
+
+### 4.8 Recency Boost (weight: 0.05)
 
 Newer jobs score higher. Decay function based on how long ago the job was posted.
 
@@ -387,7 +418,7 @@ Weights sum to 1.0:
 
 **Final score: 0.95** -- displayed as **"95% Match"**
 
-The only deduction: missing Kubernetes from skills (costs 0.05 on the skills signal, which has 0.25 weight: `0.25 * 0.2 = 0.05` penalty on total score).
+The only deduction: missing Kubernetes from skills. The skills signal scored 0.8 (4/5 match), so the penalty is `0.25 × (1.0 - 0.8) = 0.05` on the total score.
 
 ---
 
@@ -512,7 +543,7 @@ CREATE TABLE match_scores (
 CREATE INDEX idx_match_scores_user_score ON match_scores(user_id, score DESC);
 ```
 
-The `reasons` JSONB column stores the full explanation payload (reasons array + skills_match array) as shown in section 6. This avoids recomputing explanations when displaying the job feed.
+The `reasons` JSONB column stores the full explanation payload (reasons array + skills_match array) as shown in section 6. This avoids recomputing explanations when displaying the job feed. Despite the column name `reasons`, it contains both the 7-signal reasons array and the per-skill match breakdown — effectively the complete match explanation payload. Renaming to `explanation` was considered but `reasons` matches the API response field name for consistency.
 
 **ID generation:** 32-char random hex, consistent with other tables.
 
@@ -537,9 +568,13 @@ This is the most common trigger. Ingestion runs on a schedule (e.g., every 6 hou
 
 When a user updates any matching-relevant field (`skills`, `preferred_roles`, `seniority`, `remote_pref`, `region`, `employment_pref`):
 
-1. Delete all existing `match_scores` rows for that user
-2. Recompute scores for (this user x all active jobs)
-3. Bulk upsert into `match_scores`
+1. Compute new scores for (this user x all active jobs) into a temporary batch
+2. Within a single transaction: delete existing `match_scores` for user, then bulk insert new scores
+3. Invalidate feed cache for user
+
+**Atomic swap**: The delete + insert happens within one Postgres transaction, so concurrent reads either see the old scores or the new scores — never an empty state. If recomputation fails mid-way (e.g., DB error during insert), the transaction rolls back and old scores are preserved. The user sees stale-but-valid scores until the next successful recomputation.
+
+**Eventual consistency during concurrent operations**: If a profile update and a job ingestion trigger simultaneously for the same user, both will compute scores independently. The last transaction to commit wins. This is acceptable — both sets of scores are valid computations on recent data. The worst case is a brief window where scores reflect the old profile against new jobs, which self-corrects on the next profile-triggered recomputation. No locking is needed at this scale.
 
 Profile updates are infrequent (a user might update their profile a few times total), so full recomputation per user is acceptable.
 
@@ -590,7 +625,7 @@ The frontend can show a transient notification: `"Recomputing matches..."` until
 | Active jobs (M) | 10,000 | Across all sources |
 | Rules per pair | 7 | Fixed |
 | Time per pair | ~50us | 7 comparisons, no I/O |
-| Score row size | ~100 bytes | ID + user_id + job_id + score + reasons JSONB |
+| Score row size | ~500 bytes | ID (32B) + user_id (32B) + job_id (32B) + score (4B) + reasons JSONB (~350-400B for 7 rules + skills_match array) + computed_at (8B) + row overhead |
 
 ### 10.2 Computation Costs
 
@@ -608,9 +643,9 @@ Full recompute is only needed once (initial deployment or recovery). Normal oper
 | Metric | Value |
 |--------|-------|
 | Total rows at scale | 2,000,000 |
-| Row size (avg) | ~100 bytes |
-| Total storage | ~200 MB |
-| Index overhead | ~50 MB |
+| Row size (avg) | ~500 bytes |
+| Total storage | ~1 GB |
+| Index overhead | ~250 MB |
 
 Well within Postgres capabilities. No partitioning needed at this scale.
 
