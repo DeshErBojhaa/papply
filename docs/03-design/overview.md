@@ -1,8 +1,26 @@
 # Apply — System Architecture Overview
 
-**Version**: 2.0
+**Version**: 2.1
 **Date**: 2026-02-22
 **Status**: draft
+
+---
+
+### Review Changelog (v2.1)
+
+> Architecture review performed by Claude subagents. Each finding was validated before applying.
+
+| # | Finding | Resolution |
+|---|---------|-----------|
+| 1 | `SVC <--> WRK` in system diagram implies bidirectional, but workers are dispatched by services (one-way) | Changed to `SVC --> WRK` |
+| 2 | JWT rotation / secret rollover not mentioned in auth section | Added JWT rotation note to Section 7.1 |
+| 3 | Rate limiting fail-open behavior on Redis failure not documented | Added fail-open note to Section 7.3 |
+| 4 | `NX --> UP` line in deployment diagram implies frontend talks to Redis directly (it doesn't in production) | Removed misleading line, added cold-start caveat |
+| 5 | Resend cost listed as $0 but 50-200 users sending digests + match alerts may exceed 3K/mo free tier | Updated to ~$0-20 with note on tier boundary |
+| 6 | AI cost estimate ($45) misaligned with ai-integration.md ($25) | Reconciled to ~$25-50 range with note |
+| 7 | Match recomputation "~1us per pair" and "~1 second for 1M" is 50x too optimistic vs matching.md (~50us) | Fixed to ~50us per pair, ~12s batched for full recompute |
+| 8 | Circuit breaker description incomplete — missing per-provider scope and half-open behavior | Expanded circuit breaker description |
+| 9 | Job Ingestion subsystem description doesn't mention LinkedIn/Indeed are v1.1+ scope | Added v1.1+ note for LinkedIn/Indeed |
 
 This is the root architecture document. It ties together all subsystem designs and provides the high-level view of how the system works. For deep dives, follow the links in the [Subsystem Architecture Index](#6-subsystem-architecture-index).
 
@@ -125,7 +143,7 @@ flowchart TD
     FE -- "HTTPS / REST+JSON" --> API
     EXT -- "HTTPS / REST+JSON" --> API
     API --> MW --> SVC
-    SVC <--> WRK
+    SVC --> WRK
     SVC --> PG
     SVC --> RD
     SVC --> R2
@@ -297,7 +315,7 @@ Each subsystem has a dedicated design document with full detail. This table prov
 | Backend Core | [backend/architecture.md](backend/architecture.md) | Go service architecture: single binary, middleware stack, domain services, application state machine, graceful shutdown. |
 | Data Layer | [backend/data-model.md](backend/data-model.md) | PostgreSQL schema, Redis integration, Cloudflare R2 file storage, migrations, connection pooling, backup strategy. |
 | API Design | [backend/api.md](backend/api.md) | REST API endpoints, authentication flow, pagination, error format, rate limiting, versioning. |
-| Job Ingestion | [backend/ingestion.md](backend/ingestion.md) | Cron-based pipeline: ATS source connectors, compliance gate, AI enrichment, dedup, batch upsert. |
+| Job Ingestion | [backend/ingestion.md](backend/ingestion.md) | Cron-based pipeline: ATS source connectors (Greenhouse, Lever, Ashby, RemoteOK in v1; LinkedIn, Indeed targeted for v1.1+), compliance gate, AI enrichment, dedup, batch upsert. |
 | Matching Engine | [backend/matching.md](backend/matching.md) | 7-signal structured scoring, rule weights, caching, incremental recomputation, performance analysis. |
 | AI Integration | [backend/ai-integration.md](backend/ai-integration.md) | Multi-provider LLM layer: Anthropic + OpenAI, task routing, prompt management, resume parsing, cost control. |
 | Frontend | [frontend/architecture.md](frontend/architecture.md) | Next.js 14+ App Router, 22 screens, TanStack Query, UI flows, state management, toast system. |
@@ -343,6 +361,7 @@ sequenceDiagram
 ```
 
 - **JWT strategy**: Stateless, symmetric HS256 signing with shared secret between NextAuth and Go backend.
+- **JWT rotation**: Secret rotation uses dual-key validation — accept both old and new secrets during a transition window (e.g., 24h), then retire the old secret. Rotation triggered manually via config change + redeploy.
 - **JIT provisioning**: Users created in the database on their first API call. No separate registration step.
 - **Authorization**: Non-onboarded users restricted to onboarding endpoints. All resource access is user-scoped (own data only).
 - **OAuth**: Optional Google/GitHub as secondary providers via NextAuth.
@@ -370,7 +389,7 @@ sequenceDiagram
 - Parameterized queries via pgx (no string interpolation)
 - Next.js default escaping + CSP headers for XSS prevention
 - SameSite cookies + CORS for CSRF protection
-- Redis-backed rate limiting: per-user (100 req/min) + per-IP (30 req/min unauthenticated)
+- Redis-backed rate limiting: per-user (100 req/min) + per-IP (30 req/min unauthenticated). **Fail-open on Redis failure**: if Redis is unreachable, requests are allowed through with a WARN log. Availability over strict enforcement at this scale. See [backend/architecture.md](backend/architecture.md#31-rate-limiting) for details.
 - JWT validation on every authenticated request
 - File upload validation: PDF/DOCX only, 5MB max, SHA-256 hash for integrity
 
@@ -412,7 +431,6 @@ flowchart TD
     NX -- "HTTPS" --> GO
     GO --> PG
     GO --> UP
-    NX --> UP
     GO --> R2
     GO --> RS
     GO --> AN
@@ -431,6 +449,7 @@ flowchart LR
 
 - **CI** (`ci.yml`): On PR -- golangci-lint + ESLint, Go tests + Jest, build both binaries
 - **Deploy** (`deploy.yml`): On merge to main -- build Docker images, deploy to Fly.io
+- **Cold-start caveat**: Fly.io free-tier shared VMs may be stopped after inactivity. First request after idle incurs ~2-5s cold start. The Go backend keeps 2 warm Postgres connections (`MinConns: 2`) to mitigate DB cold-connect latency. Consider Fly.io `auto_stop_machines = false` if cold starts impact UX.
 
 ### 7.5 Cost Analysis
 
@@ -443,10 +462,14 @@ Estimated monthly cost at 50-200 users:
 | Fly Postgres | Free (256MB, 1GB disk) | $0 |
 | Upstash Redis | Free (10K commands/day) | $0 |
 | Cloudflare R2 | Free (10GB, zero egress) | $0 |
-| Resend | Free (3K emails/mo) | $0 |
-| Anthropic API | ~50 users x 2 apps/day x ~$0.01/app + resume parsing | ~$35 |
-| OpenAI API | Insights + extraction | ~$10 |
-| **Total** | | **~$45/mo** |
+| Resend | Free (3K emails/mo) | ~$0-20 |
+| Anthropic API | Cover letters, resume parsing, match explanations, profile suggestions | ~$20 |
+| OpenAI API | Insights + phrase extraction (GPT-4o-mini) | ~$5 |
+| **Total** | | **~$25-45/mo** |
+
+> **Resend note**: Free tier is 3K emails/mo. With 200 users receiving daily digests (6K/mo) + weekly recaps + match alerts, the free tier may be exceeded. Budget ~$20/mo for the Starter plan if growth hits upper range. At 50 users, free tier is sufficient.
+>
+> **AI cost note**: Estimates reconciled with [ai-integration.md](backend/ai-integration.md#104-cost-estimates) detailed breakdown (~$25/mo at current pricing). Range accounts for usage variance and potential model pricing changes.
 
 ---
 
@@ -584,10 +607,10 @@ The following gaps were identified during design review and have been addressed 
 |-----|-----------|
 | **Graceful shutdown** | Backend shuts down in order: stop accepting new requests, drain in-flight requests (30s timeout), stop cron scheduler, wait for running workers, close DB + Redis connections. |
 | **Redis failure handling** | Redis is non-critical. On failure: rate limiting falls back to in-memory sliding window, feed cache bypassed (queries hit Postgres), daily limit checked against Postgres as fallback. |
-| **AI circuit breaker / retry** | Per-provider circuit breaker (5 failures in 60s -> open for 30s). Retry with exponential backoff (3 attempts). Automatic fallback to alternate provider. |
+| **AI circuit breaker / retry** | **Per-provider** circuit breaker: 5 consecutive failures within 60s opens circuit for 30s. Half-open state allows 1 probe request; 2 consecutive successes close the circuit. Retry with exponential backoff (1s → 2s → 4s, ±500ms jitter, max 3 attempts). When primary provider's circuit is open, requests route immediately to fallback provider (skip primary retries). If both providers fail, return `ErrUnavailable` and degrade gracefully. See [ai-integration.md](backend/ai-integration.md#92-circuit-breaker). |
 | **Database backup / recovery** | Fly Postgres handles daily automated backups. Point-in-time recovery available. Documented restore procedure in runbook. |
 | **Liveness vs readiness health checks** | `GET /healthz` (liveness): always 200 if process is running. `GET /readyz` (readiness): checks Postgres + Redis connectivity, returns 503 if either is down. |
-| **Match recomputation performance** | For 200 users x 5000 active jobs: ~1M score computations. Each is pure arithmetic (~1us). Full recompute: ~1 second. Incremental (new jobs only): negligible. |
+| **Match recomputation performance** | For 200 users x 10,000 active jobs: ~2M score computations. Each is pure arithmetic with string comparisons (~50μs per pair). Full recompute: ~100s serial, **~12s batched** (8 goroutines). Incremental (50 new jobs x 200 users = 10K pairs): ~0.5s. See [matching.md](backend/matching.md#10-performance-analysis) for detailed benchmarks. |
 | **Testing strategy per subsystem** | Unit tests for domain logic + matching rules. Integration tests with testcontainers for DB layer. HTTP handler tests with httptest. AI tests with mock provider. |
 | **Cache invalidation** | Feed cache: invalidated on profile update + new ingestion. Match cache: invalidated on profile update. AI cache: keyed by input hash, no explicit invalidation needed. |
 | **Deployment rollback** | Fly.io supports instant rollback to previous release via `fly releases rollback`. Database migrations include down files for reversibility. |
