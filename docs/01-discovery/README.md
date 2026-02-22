@@ -10,6 +10,6 @@ Scope definition and exploration phase. What are we building, and what's the rig
 
 ## Spikes
 
-Targeted explorations to answer specific technical questions. Each spike produces findings that feed into an [ADR](../decisions/).
+Targeted explorations to answer specific technical questions. Each spike produces findings that feed into an [ADR](../02-decisions/).
 
 - [Spike Index](./spikes/) — All spikes with status and outcomes
