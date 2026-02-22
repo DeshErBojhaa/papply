@@ -58,11 +58,13 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
 /* WIREFRAME PAIR */
 .wireframe-pair { display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:40px; }
+
 .wireframe-single { margin-bottom:40px; }
+
 .wireframe-label { font-family:var(--mono); font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
 .wireframe-label .dot { width:8px; height:8px; border-radius:2px; }
 .wireframe-label .dot.light { background:var(--orange); }
-.wireframe-label .dot.dark { background:var(--accent); }
+
 
 /* LIGHT WIREFRAME */
 .wf-light { background: #ffffff; border-radius:12px; overflow:hidden; box-shadow: 0 4px 40px rgba(0,0,0,0.3); color: #1a1a2e; font-family:var(--sans); }
@@ -75,119 +77,112 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 .wf-light .url { flex:1; background:white; border-radius:5px; padding:5px 10px; font-size:11px; color:#666; font-family:var(--mono); }
 
 /* DARK WIREFRAME */
-.wf-dark { background: #111114; border-radius:12px; overflow:hidden; box-shadow: 0 4px 40px rgba(0,0,0,0.5); color: #e0e0e8; font-family:var(--sans); }
-.wf-dark .chrome { background:#1a1a1e; padding:10px 14px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #2a2a30; }
-.wf-dark .dots { display:flex; gap:5px; }
-.wf-dark .dots span { width:9px; height:9px; border-radius:50%; }
-.wf-dark .dots span:nth-child(1) { background:#ff5f57; }
-.wf-dark .dots span:nth-child(2) { background:#ffbd2e; }
-.wf-dark .dots span:nth-child(3) { background:#28c940; }
-.wf-dark .url { flex:1; background:#222228; border-radius:5px; padding:5px 10px; font-size:11px; color:#888; font-family:var(--mono); }
+/* Dark wireframe styles removed — light theme only */
 
 /* Shared inner */
-.wf-body { min-height:420px; }
+.wf-body { min-height:560px; }
 .lt { --wbg:#fff; --wbg2:#f8f9fb; --wbg3:#f1f1f4; --wborder:#e8e8ee; --wborder2:#ddd; --wtext:#1a1a2e; --wtext2:#555; --wtext3:#888; --wtext4:#aaa; --waccent:#4f46e5; --waccent-bg:rgba(79,70,229,0.06); --wgreen:#16a34a; --wgreen-bg:rgba(34,197,94,0.1); --worange:#d97706; --worange-bg:rgba(245,158,11,0.1); --wred:#dc2626; --wred-bg:rgba(239,68,68,0.1); --wblue:#2563eb; --wblue-bg:rgba(59,130,246,0.1); }
-.dk { --wbg:#111114; --wbg2:#18181c; --wbg3:#222228; --wborder:#2a2a32; --wborder2:#333340; --wtext:#e0e0e8; --wtext2:#a0a0b0; --wtext3:#707080; --wtext4:#505060; --waccent:#818cf8; --waccent-bg:rgba(129,140,248,0.1); --wgreen:#4ade80; --wgreen-bg:rgba(74,222,128,0.1); --worange:#fbbf24; --worange-bg:rgba(251,191,36,0.1); --wred:#f87171; --wred-bg:rgba(248,113,113,0.1); --wblue:#60a5fa; --wblue-bg:rgba(96,165,250,0.1); }
+
 
 /* Common components */
-.w-center { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:420px; padding:32px; }
-.w-card { max-width:480px; width:100%; }
+.w-center { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:580px; padding:48px 40px; }
+.w-card { max-width:640px; width:100%; }
 .w-landing { padding:0; }
-.w-landing-hero { padding:48px 40px; text-align:center; }
+.w-landing-hero { padding:60px 48px; text-align:center; }
 .w-landing-nav { display:flex; justify-content:space-between; align-items:center; padding:16px 32px; border-bottom:1px solid var(--wborder); }
 .w-landing-logo { font-family:var(--mono); font-weight:700; font-size:18px; color:var(--waccent); }
-.w-landing-h1 { font-size:36px; font-weight:700; color:var(--wtext); letter-spacing:-1.5px; line-height:1.2; margin-bottom:12px; }
-.w-landing-sub { font-size:16px; color:var(--wtext2); max-width:500px; margin:0 auto 28px; line-height:1.6; }
+.w-landing-h1 { font-size:42px; font-weight:700; color:var(--wtext); letter-spacing:-1.5px; line-height:1.2; margin-bottom:16px; }
+.w-landing-sub { font-size:18px; color:var(--wtext2); max-width:560px; margin:0 auto 32px; line-height:1.6; }
 .w-landing-features { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; padding:0 40px 40px; }
-.w-landing-feat { background:var(--wbg2); border:1px solid var(--wborder); border-radius:10px; padding:20px; text-align:left; }
-.w-landing-feat h4 { font-size:14px; font-weight:600; color:var(--wtext); margin-bottom:4px; }
-.w-landing-feat p { font-size:12px; color:var(--wtext3); line-height:1.5; }
-.w-btn { padding:10px 20px; border-radius:8px; font-size:13px; font-weight:600; border:none; display:inline-flex; align-items:center; gap:6px; cursor:default; }
+.w-landing-feat { background:var(--wbg2); border:1px solid var(--wborder); border-radius:12px; padding:24px; text-align:left; }
+.w-landing-feat h4 { font-size:16px; font-weight:600; color:var(--wtext); margin-bottom:6px; }
+.w-landing-feat p { font-size:14px; color:var(--wtext3); line-height:1.5; }
+.w-btn { padding:14px 28px; border-radius:10px; font-size:15px; font-weight:600; border:none; display:inline-flex; align-items:center; gap:8px; cursor:default; }
 .w-btn-primary { background:var(--waccent); color:white; }
 .w-btn-secondary { background:var(--wbg3); color:var(--wtext2); }
 .w-btn-outline { background:transparent; border:1px solid var(--wborder2); color:var(--wtext2); }
 .w-btn-ghost { background:transparent; color:var(--waccent); }
 .w-btn-danger { background:var(--wred-bg); color:var(--wred); border:1px solid var(--wred); }
-.w-btn-sm { padding:6px 12px; font-size:11px; }
-.w-input { width:100%; padding:10px 14px; border-radius:8px; border:1px solid var(--wborder2); font-size:14px; color:var(--wtext); background:var(--wbg); font-family:var(--sans); }
-.w-label { font-size:13px; font-weight:600; color:var(--wtext); margin-bottom:6px; display:block; }
-.w-hint { font-size:11px; color:var(--wtext4); margin-top:4px; }
-.w-group { margin-bottom:20px; }
-.w-tag { display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+.w-btn-sm { padding:8px 16px; font-size:13px; }
+.w-input { width:100%; padding:14px 18px; border-radius:10px; border:1px solid var(--wborder2); font-size:16px; color:var(--wtext); background:var(--wbg); font-family:var(--sans); }
+.w-label { font-size:15px; font-weight:600; color:var(--wtext); margin-bottom:8px; display:block; }
+.w-hint { font-size:13px; color:var(--wtext4); margin-top:6px; }
+.w-group { margin-bottom:24px; }
+.w-tag { display:inline-block; padding:5px 10px; border-radius:5px; font-size:13px; font-weight:600; }
 .w-tag-accent { background:var(--waccent-bg); color:var(--waccent); }
 .w-tag-green { background:var(--wgreen-bg); color:var(--wgreen); }
 .w-tag-orange { background:var(--worange-bg); color:var(--worange); }
 .w-tag-red { background:var(--wred-bg); color:var(--wred); }
 .w-tag-blue { background:var(--wblue-bg); color:var(--wblue); }
 .w-tag-muted { background:var(--wbg3); color:var(--wtext3); }
-.w-app { display:flex; min-height:420px; }
-.w-sidebar { width:200px; background:var(--wbg2); border-right:1px solid var(--wborder); padding:16px 0; flex-shrink:0; }
-.w-sidebar-logo { font-family:var(--mono); font-weight:700; font-size:15px; color:var(--waccent); padding:0 16px 14px; border-bottom:1px solid var(--wborder); margin-bottom:8px; }
-.w-sidebar-item { padding:8px 16px; font-size:12px; font-weight:500; color:var(--wtext3); display:flex; align-items:center; gap:8px; }
+.w-app { display:flex; min-height:560px; }
+.w-sidebar { width:230px; background:var(--wbg2); border-right:1px solid var(--wborder); padding:20px 0; flex-shrink:0; }
+.w-sidebar-logo { font-family:var(--mono); font-weight:700; font-size:17px; color:var(--waccent); padding:0 20px 16px; border-bottom:1px solid var(--wborder); margin-bottom:10px; }
+.w-sidebar-item { padding:10px 20px; font-size:14px; font-weight:500; color:var(--wtext3); display:flex; align-items:center; gap:10px; }
 .w-sidebar-item.active { color:var(--waccent); background:var(--waccent-bg); border-right:2px solid var(--waccent); }
-.w-main { flex:1; padding:20px 28px; background:var(--wbg); overflow:hidden; }
-.w-page-title { font-size:20px; font-weight:700; color:var(--wtext); }
-.w-page-sub { font-size:12px; color:var(--wtext3); margin-top:2px; }
-.w-card-box { background:var(--wbg); border:1px solid var(--wborder); border-radius:10px; padding:14px 18px; margin-bottom:10px; }
-.w-score { font-family:var(--mono); font-size:12px; font-weight:700; padding:3px 8px; border-radius:5px; }
+.w-main { flex:1; padding:28px 36px; background:var(--wbg); overflow:hidden; }
+.w-page-title { font-size:24px; font-weight:700; color:var(--wtext); }
+.w-page-sub { font-size:14px; color:var(--wtext3); margin-top:4px; }
+.w-card-box { background:var(--wbg); border:1px solid var(--wborder); border-radius:12px; padding:18px 22px; margin-bottom:12px; }
+.w-score { font-family:var(--mono); font-size:14px; font-weight:700; padding:4px 10px; border-radius:6px; }
 .w-score-high { background:var(--wgreen-bg); color:var(--wgreen); }
 .w-score-mid { background:var(--worange-bg); color:var(--worange); }
 .w-score-low { background:var(--wred-bg); color:var(--wred); }
-.w-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
-.w-stat { background:var(--wbg); border:1px solid var(--wborder); border-radius:8px; padding:14px; }
-.w-stat-val { font-size:24px; font-weight:700; color:var(--wtext); }
-.w-stat-label { font-size:11px; color:var(--wtext3); }
-.w-onboard-progress { display:flex; gap:5px; margin-bottom:28px; }
-.w-onboard-dot { height:4px; flex:1; border-radius:2px; background:var(--wbg3); }
+.w-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+.w-stat { background:var(--wbg); border:1px solid var(--wborder); border-radius:10px; padding:18px; }
+.w-stat-val { font-size:28px; font-weight:700; color:var(--wtext); }
+.w-stat-label { font-size:13px; color:var(--wtext3); }
+.w-onboard-progress { display:flex; gap:8px; margin-bottom:36px; }
+.w-onboard-dot { height:6px; flex:1; border-radius:3px; background:var(--wbg3); }
 .w-onboard-dot.filled { background:var(--waccent); }
-.w-onboard-h { font-size:22px; font-weight:700; color:var(--wtext); margin-bottom:4px; }
-.w-onboard-sub { font-size:13px; color:var(--wtext3); margin-bottom:24px; }
-.w-chips { display:flex; flex-wrap:wrap; gap:7px; }
-.w-chip { padding:7px 13px; border-radius:7px; font-size:12px; font-weight:500; border:1px solid var(--wborder2); color:var(--wtext2); }
+.w-onboard-h { font-size:30px; font-weight:700; color:var(--wtext); margin-bottom:8px; }
+.w-onboard-sub { font-size:16px; color:var(--wtext3); margin-bottom:32px; line-height:1.6; }
+.w-chips { display:flex; flex-wrap:wrap; gap:10px; }
+.w-chip { padding:10px 18px; border-radius:8px; font-size:14px; font-weight:500; border:1px solid var(--wborder2); color:var(--wtext2); }
 .w-chip.selected { border-color:var(--waccent); background:var(--waccent-bg); color:var(--waccent); }
 .w-job { display:flex; gap:12px; align-items:flex-start; }
-.w-job-avatar { width:36px; height:36px; border-radius:7px; background:var(--wbg3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--wtext3); flex-shrink:0; }
+.w-job-avatar { width:42px; height:42px; border-radius:8px; background:var(--wbg3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:var(--wtext3); flex-shrink:0; }
 .w-job-body { flex:1; }
-.w-job-title { font-size:13px; font-weight:600; color:var(--wtext); }
-.w-job-company { font-size:11px; color:var(--wtext3); margin-bottom:5px; }
+.w-job-title { font-size:15px; font-weight:600; color:var(--wtext); }
+.w-job-company { font-size:13px; color:var(--wtext3); margin-bottom:6px; }
 .w-job-tags { display:flex; gap:5px; flex-wrap:wrap; }
 .w-job-right { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
 .w-job-time { font-size:10px; color:var(--wtext4); }
-.w-match { display:flex; align-items:center; gap:7px; padding:5px 0; font-size:11px; color:var(--wtext2); }
-.w-match-icon { width:16px; height:16px; border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:9px; flex-shrink:0; }
+.w-match { display:flex; align-items:center; gap:9px; padding:6px 0; font-size:13px; color:var(--wtext2); }
+.w-match-icon { width:20px; height:20px; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; }
 .w-match-pass { background:var(--wgreen-bg); color:var(--wgreen); }
 .w-match-warn { background:var(--worange-bg); color:var(--worange); }
 .w-match-fail { background:var(--wred-bg); color:var(--wred); }
-.w-filters { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
-.w-filter { padding:5px 10px; border-radius:16px; font-size:11px; font-weight:500; background:var(--wbg3); color:var(--wtext2); }
+.w-filters { display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+.w-filter { padding:7px 14px; border-radius:18px; font-size:13px; font-weight:500; background:var(--wbg3); color:var(--wtext2); }
 .w-filter.active { background:var(--waccent-bg); color:var(--waccent); }
-.w-textarea { width:100%; min-height:120px; padding:12px; border-radius:8px; border:1px solid var(--wborder2); font-size:12px; line-height:1.7; color:var(--wtext2); background:var(--wbg2); font-family:var(--sans); resize:none; }
-.w-upload { border:2px dashed var(--wborder2); border-radius:10px; padding:32px; text-align:center; color:var(--wtext3); font-size:12px; }
-.w-ai { background:var(--wbg2); border:1px solid var(--wborder); border-radius:10px; padding:14px; }
-.w-ai-msg { display:flex; gap:8px; margin-bottom:10px; }
-.w-ai-avatar { width:24px; height:24px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:white; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; flex-shrink:0; }
-.w-ai-bubble { background:var(--wbg); border:1px solid var(--wborder); border-radius:8px; padding:8px 12px; font-size:12px; color:var(--wtext2); flex:1; }
+.w-textarea { width:100%; min-height:160px; padding:16px; border-radius:10px; border:1px solid var(--wborder2); font-size:14px; line-height:1.7; color:var(--wtext2); background:var(--wbg2); font-family:var(--sans); resize:none; }
+.w-upload { border:2px dashed var(--wborder2); border-radius:12px; padding:44px; text-align:center; color:var(--wtext3); font-size:14px; }
+.w-ai { background:var(--wbg2); border:1px solid var(--wborder); border-radius:12px; padding:20px; }
+.w-ai-msg { display:flex; gap:12px; margin-bottom:14px; }
+.w-ai-avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:white; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0; }
+.w-ai-bubble { background:var(--wbg); border:1px solid var(--wborder); border-radius:10px; padding:14px 18px; font-size:14px; color:var(--wtext2); flex:1; line-height:1.6; }
 .w-ai-chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
-.w-ai-chip { padding:4px 10px; border-radius:12px; font-size:11px; background:var(--waccent-bg); color:var(--waccent); font-weight:500; }
+.w-ai-chip { padding:7px 14px; border-radius:14px; font-size:13px; background:var(--waccent-bg); color:var(--waccent); font-weight:500; }
 .w-tracker { display:flex; gap:12px; overflow-x:auto; }
 .w-tracker-col { min-width:150px; flex:1; }
-.w-tracker-head { font-size:10px; font-weight:600; color:var(--wtext3); text-transform:uppercase; letter-spacing:0.5px; padding-bottom:8px; margin-bottom:8px; border-bottom:2px solid var(--wborder); display:flex; align-items:center; gap:4px; }
+.w-tracker-head { font-size:12px; font-weight:600; color:var(--wtext3); text-transform:uppercase; letter-spacing:0.5px; padding-bottom:10px; margin-bottom:10px; border-bottom:2px solid var(--wborder); display:flex; align-items:center; gap:6px; }
 .w-tracker-count { background:var(--wbg3); padding:0 5px; border-radius:8px; font-size:9px; }
-.w-tracker-card { background:var(--wbg); border:1px solid var(--wborder); border-radius:6px; padding:10px; margin-bottom:6px; }
-.w-tracker-title { font-size:11px; font-weight:600; color:var(--wtext); }
-.w-tracker-sub { font-size:10px; color:var(--wtext4); }
-.w-confirm-icon { width:64px; height:64px; border-radius:50%; background:var(--wgreen-bg); display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 16px; }
-.w-error-icon { font-size:48px; margin-bottom:12px; }
+.w-tracker-card { background:var(--wbg); border:1px solid var(--wborder); border-radius:8px; padding:14px; margin-bottom:8px; }
+.w-tracker-title { font-size:13px; font-weight:600; color:var(--wtext); }
+.w-tracker-sub { font-size:12px; color:var(--wtext4); }
+.w-confirm-icon { width:80px; height:80px; border-radius:50%; background:var(--wgreen-bg); display:flex; align-items:center; justify-content:center; font-size:36px; margin:0 auto 20px; }
+.w-error-icon { font-size:60px; margin-bottom:16px; }
 .w-cols { display:flex; gap:20px; }
 .w-col-main { flex:1; }
-.w-col-side { width:220px; flex-shrink:0; }
+.w-col-side { width:260px; flex-shrink:0; }
 .w-toggle { width:36px; height:20px; border-radius:10px; position:relative; flex-shrink:0; }
 .w-toggle.on { background:var(--waccent); }
 .w-toggle.off { background:var(--wbg3); }
 .w-toggle::after { content:''; width:16px; height:16px; border-radius:50%; background:white; position:absolute; top:2px; }
 .w-toggle.on::after { right:2px; }
 .w-toggle.off::after { left:2px; }
-.w-email { max-width:500px; margin:0 auto; background:var(--wbg); border-radius:8px; border:1px solid var(--wborder); overflow:hidden; }
+.w-email { max-width:640px; margin:0 auto; background:var(--wbg); border-radius:10px; border:1px solid var(--wborder); overflow:hidden; }
 .w-email-header { background:var(--waccent); padding:24px; text-align:center; color:white; }
 .w-email-body { padding:24px; }
 .w-email-footer { padding:16px 24px; border-top:1px solid var(--wborder); text-align:center; font-size:11px; color:var(--wtext4); }
@@ -216,14 +211,14 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 .w-file { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--wbg2); border:1px solid var(--wborder); border-radius:8px; margin-bottom:8px; }
 .w-file-icon { width:36px; height:36px; border-radius:6px; background:var(--waccent-bg); color:var(--waccent); display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
 .w-file-info { flex:1; }
-.w-file-name { font-size:12px; font-weight:600; color:var(--wtext); }
-.w-file-meta { font-size:10px; color:var(--wtext4); }
+.w-file-name { font-size:14px; font-weight:600; color:var(--wtext); }
+.w-file-meta { font-size:12px; color:var(--wtext4); }
 
 /* Setting row */
 .w-setting { display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--wborder); }
 .w-setting:last-child { border-bottom:none; }
-.w-setting-label { font-size:13px; font-weight:500; color:var(--wtext); }
-.w-setting-desc { font-size:11px; color:var(--wtext3); margin-top:2px; }
+.w-setting-label { font-size:15px; font-weight:500; color:var(--wtext); }
+.w-setting-desc { font-size:13px; color:var(--wtext3); margin-top:3px; }
 
 
 /* V1 Architecture & Flow Diagram Styles */
@@ -938,10 +933,10 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
 
 /* Responsive */
-@media (max-width:1100px) { .wireframe-pair { grid-template-columns:1fr; } }
+@media (max-width:1100px) { .wireframe-single { max-width:700px; } }
 @media (max-width:900px) {
   .section { padding:40px 20px; }
-  .wireframe-pair { grid-template-columns:1fr; }
+  .wireframe-single { max-width:700px; }
   .w-sidebar { display:none; }
   .w-stats { grid-template-columns:repeat(2,1fr); }
   .w-landing-features { grid-template-columns:1fr; }
@@ -968,26 +963,39 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   <a href="#signin">Sign In</a>
   <a href="#verify">Verify</a>
   <div class="nav-divider"></div>
-  <a href="#onboard1">Onboard 1,4,5</a>
+  <a href="#onboard-step1">Onboard 1</a>
   <a href="#onboard2">Onboard 2</a>
   <a href="#onboard3">Onboard 3</a>
+  <a href="#onboard-step4">Onboard 4</a>
+  <a href="#upload-progress">Upload</a>
+  <a href="#onboard-step5">Onboard 5</a>
+  <a href="#onboard-complete">✓ Complete</a>
   <div class="nav-divider"></div>
   <a href="#dashboard">Dashboard</a>
   <a href="#empty">Empty</a>
+  <a href="#skeletons">Skeletons</a>
   <a href="#job-feed">Jobs</a>
+  <a href="#saved-jobs">Saved</a>
   <a href="#job-detail">Detail</a>
   <a href="#application">Apply</a>
   <a href="#submitted">Submitted</a>
+  <a href="#app-detail">App Detail</a>
   <a href="#tracker">Tracker</a>
-  <a href="#resumes">Resumes</a>
   <div class="nav-divider"></div>
+  <a href="#resumes">Resumes</a>
   <a href="#profile">Profile</a>
   <a href="#settings">Settings</a>
   <a href="#delete">Delete</a>
+  <div class="nav-divider"></div>
   <a href="#rate-limit">Rate Limit</a>
   <a href="#digest">Digest</a>
+  <a href="#toasts">Toasts</a>
   <a href="#error">404</a>
 </nav>
+
+
+<!-- ═══ PART 1: ARCHITECTURE & SYSTEM DESIGN ═══ -->
+
 
 
 <!-- ═══ PART 1: ARCHITECTURE & SYSTEM DESIGN ═══ -->
@@ -1450,13 +1458,14 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 
-<!-- ═══ PART 2: USER JOURNEY & AUTH ═══ -->
+
+<!-- ═══ PART 2: USER JOURNEY OVERVIEW ═══ -->
 
 
 <section class="section" id="journey">
   <div class="section-label">Complete User Journey</div>
   <div class="section-title">Every Screen, Mapped</div>
-  <div class="section-desc">22 screens covering the entire user experience from first visit to daily usage. Each shown in both light and dark theme.</div>
+  <div class="section-desc">22 screens covering the entire user experience from first visit to daily usage. Each shown in light theme.</div>
 
   <div class="journey-map">
     <div class="journey-step"><div class="journey-num">1</div><div class="journey-label">Landing</div><div class="journey-sub">First visit</div></div>
@@ -1484,12 +1493,17 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   </div>
 </section>
 
+
+
+<!-- ═══ PART 3: AUTH FLOW ═══ -->
+
+
 <section class="section" id="landing">
-  <div class="section-step">STEP 1 OF 18</div>
+  <div class="section-step">STEP 1 OF 22</div>
   <div class="section-title">Landing Page</div>
   <div class="section-desc">First thing a new visitor sees. Clear value prop, feature highlights, and a single CTA.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -1525,82 +1539,20 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev</div></div>
-        <div class="wf-body dk w-landing">
-          <div class="w-landing-nav">
-            <div class="w-landing-logo">⚡ Apply</div>
-            <div class="w-btn w-btn-primary" style="padding:8px 16px">Get Started →</div>
-          </div>
-          <div class="w-landing-hero">
-            <div class="w-landing-h1">Stop applying.<br>Start getting hired.</div>
-            <div class="w-landing-sub">AI-powered job discovery and application assistant. Find relevant roles, generate tailored cover letters, and track everything — with you in control of every submission.</div>
-            <div style="display:flex;gap:10px;justify-content:center">
-              <div class="w-btn w-btn-primary" style="padding:12px 28px;font-size:15px">Start Free →</div>
-              <div class="w-btn w-btn-outline" style="padding:12px 28px;font-size:15px">See How It Works</div>
-            </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:12px">Free tier · 2 applications/day · No credit card</div>
-          </div>
-          <div class="w-landing-features">
-            <div class="w-landing-feat">
-              <h4>🔍 Smart Discovery</h4>
-              <p>Jobs from Greenhouse, Lever, Ashby, RemoteOK — ranked by how well they match your skills and preferences.</p>
-            </div>
-            <div class="w-landing-feat">
-              <h4>✍️ AI Cover Letters</h4>
-              <p>Personalized cover letters generated in seconds. Edit, refine, and make them yours before submitting.</p>
-            </div>
-            <div class="w-landing-feat">
-              <h4>🎯 You're In Control</h4>
-              <p>Nothing is ever submitted without your approval. Review every application before it goes out.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
 <section class="section" id="signin">
-  <div class="section-step">STEP 2 OF 18</div>
+  <div class="section-step">STEP 2 OF 22</div>
   <div class="section-title">Sign In</div>
   <div class="section-desc">Email magic link as primary auth. Google and GitHub OAuth as optional alternatives.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/auth/signin</div></div>
         <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
-          <div class="w-card" style="text-align:center">
-            <div style="font-family:var(--mono);font-weight:700;font-size:24px;color:var(--waccent);margin-bottom:24px">⚡ Apply</div>
-            <div style="font-size:20px;font-weight:700;color:var(--wtext);margin-bottom:6px">Welcome back</div>
-            <div style="font-size:13px;color:var(--wtext3);margin-bottom:28px">Sign in with your email to continue</div>
-            <div class="w-group">
-              <input class="w-input" placeholder="you@example.com" style="text-align:center;font-size:15px" readonly>
-            </div>
-            <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px;font-size:14px;margin-bottom:20px">Send Magic Link ✉️</div>
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-              <div style="flex:1;height:1px;background:var(--wborder)"></div>
-              <div style="font-size:11px;color:var(--wtext4)">or continue with</div>
-              <div style="flex:1;height:1px;background:var(--wborder)"></div>
-            </div>
-            <div style="display:flex;gap:10px">
-              <div class="w-btn w-btn-outline" style="flex:1;justify-content:center">🔵 Google</div>
-              <div class="w-btn w-btn-outline" style="flex:1;justify-content:center">⚫ GitHub</div>
-            </div>
-            <div style="font-size:11px;color:var(--wtext4);margin-top:20px">By signing in, you agree to our Terms and Privacy Policy</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/auth/signin</div></div>
-        <div class="wf-body dk w-center">
           <div class="w-card" style="text-align:center">
             <div style="font-family:var(--mono);font-weight:700;font-size:24px;color:var(--waccent);margin-bottom:24px">⚡ Apply</div>
             <div style="font-size:20px;font-weight:700;color:var(--wtext);margin-bottom:6px">Welcome back</div>
@@ -1627,11 +1579,11 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="verify">
-  <div class="section-step">STEP 3 OF 18</div>
+  <div class="section-step">STEP 3 OF 22</div>
   <div class="section-title">Check Your Email</div>
   <div class="section-desc">After requesting a magic link, user sees this confirmation page.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -1652,42 +1604,23 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/auth/verify</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card" style="text-align:center">
-            <div style="font-size:48px;margin-bottom:16px">✉️</div>
-            <div style="font-size:20px;font-weight:700;color:var(--wtext);margin-bottom:6px">Check your email</div>
-            <div style="font-size:14px;color:var(--wtext2);margin-bottom:8px">We sent a sign-in link to</div>
-            <div style="font-size:15px;font-weight:600;color:var(--waccent);margin-bottom:24px"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="c3a2abaea6a783a6bba2aeb3afa6eda0acae">[email&#160;protected]</a></div>
-            <div style="font-size:13px;color:var(--wtext3);line-height:1.7;margin-bottom:24px">Click the link in the email to sign in.<br>The link expires in 10 minutes.</div>
-            <div style="display:flex;gap:10px;justify-content:center">
-              <div class="w-btn w-btn-outline">Resend Email</div>
-              <div class="w-btn w-btn-ghost">← Use Different Email</div>
-            </div>
-            <div style="font-size:11px;color:var(--wtext4);margin-top:20px">Check your spam folder if you don't see it</div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
 
-<!-- ═══ PART 3: ONBOARDING (5 STEPS) ═══ -->
+
+<!-- ═══ PART 4: ONBOARDING (5 STEPS) ═══ -->
 
 
-<section class="section" id="onboard1">
-  <div class="section-step">STEPS 4-8 OF 18</div>
-  <div class="section-title">Onboarding (5 Steps)</div>
-  <div class="section-desc">Hybrid approach: questionnaire captures intent, resume captures capability, AI follow-up bridges gaps. Showing key steps in both themes.</div>
+<section class="section" id="onboard-step1">
+  <div class="section-step">STEP 4 OF 22</div>
+  <div class="section-title">Onboarding — Basic Info</div>
+  <div class="section-desc">Step 1 of onboarding: Name, region, and experience level selection.</div>
 
   <!-- Step 1: Basic Info -->
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Step 1 — Basic Info (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Step 1 — Basic Info</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
         <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
@@ -1701,131 +1634,6 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
               <div class="w-chips"><div class="w-chip">Junior</div><div class="w-chip">Mid</div><div class="w-chip selected">Senior</div><div class="w-chip">Staff</div><div class="w-chip">Principal</div></div>
             </div>
             <div style="display:flex;justify-content:flex-end;margin-top:24px"><div class="w-btn w-btn-primary">Continue →</div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Step 1 — Basic Info (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div></div>
-            <div class="w-onboard-h">Let's get started</div>
-            <div class="w-onboard-sub">Tell us about yourself so we can find the right jobs.</div>
-            <div class="w-group"><label class="w-label">Your name</label><input class="w-input" value="Ahmed Tamjid" readonly></div>
-            <div class="w-group"><label class="w-label">Region</label><input class="w-input" value="Berlin, Germany" readonly></div>
-            <div class="w-group"><label class="w-label">Experience level</label>
-              <div class="w-chips"><div class="w-chip">Junior</div><div class="w-chip">Mid</div><div class="w-chip selected">Senior</div><div class="w-chip">Staff</div><div class="w-chip">Principal</div></div>
-            </div>
-            <div style="display:flex;justify-content:flex-end;margin-top:24px"><div class="w-btn w-btn-primary">Continue →</div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Step 4: Resume Upload -->
-  <div class="wireframe-pair">
-    <div>
-      <div class="wireframe-label"><div class="dot light"></div> Step 4 — Resume Upload (Light)</div>
-      <div class="wf-light">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div></div>
-            <div class="w-onboard-h">Upload your resume</div>
-            <div class="w-onboard-sub">We'll extract skills and experience to improve your matches.</div>
-            <div class="w-upload" style="margin-bottom:16px">
-              <div style="font-size:28px;margin-bottom:6px">📄</div>
-              <div style="font-weight:600;color:var(--wtext)">Drag and drop your resume</div>
-              <div>or <span style="color:var(--waccent);font-weight:600">browse files</span></div>
-              <div style="margin-top:6px;font-size:10px">PDF or DOCX · max 5MB</div>
-            </div>
-            <div style="padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;display:flex;align-items:center;gap:8px">
-              <span>✓</span>
-              <div><div style="font-size:12px;font-weight:600;color:#166534">Resume_2026.pdf</div><div style="font-size:10px;color:#888">324 KB</div></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:24px">
-              <div class="w-btn w-btn-secondary">← Back</div>
-              <div class="w-btn w-btn-primary">Continue →</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Step 4 — Resume Upload (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div></div>
-            <div class="w-onboard-h">Upload your resume</div>
-            <div class="w-onboard-sub">We'll extract skills and experience to improve your matches.</div>
-            <div class="w-upload" style="margin-bottom:16px">
-              <div style="font-size:28px;margin-bottom:6px">📄</div>
-              <div style="font-weight:600;color:var(--wtext)">Drag and drop your resume</div>
-              <div>or <span style="color:var(--waccent);font-weight:600">browse files</span></div>
-              <div style="margin-top:6px;font-size:10px">PDF or DOCX · max 5MB</div>
-            </div>
-            <div style="padding:10px 14px;background:var(--wgreen-bg);border:1px solid #2d5a3e;border-radius:8px;display:flex;align-items:center;gap:8px">
-              <span>✓</span>
-              <div><div style="font-size:12px;font-weight:600;color:var(--wgreen)">Resume_2026.pdf</div><div style="font-size:10px;color:var(--wtext4)">324 KB</div></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:24px">
-              <div class="w-btn w-btn-secondary">← Back</div>
-              <div class="w-btn w-btn-primary">Continue →</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Step 5: AI Follow-Up -->
-  <div class="wireframe-pair">
-    <div>
-      <div class="wireframe-label"><div class="dot light"></div> Step 5 — AI Profile Review (Light)</div>
-      <div class="wf-light">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div></div>
-            <div class="w-onboard-h">Let's refine your profile</div>
-            <div class="w-onboard-sub">I analyzed your resume and have suggestions.</div>
-            <div class="w-ai">
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Your resume mentions <strong>Elasticsearch</strong>, <strong>Grafana</strong>, and <strong>Laravel</strong> but you didn't list these as skills. Add them?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add all three</div><div class="w-ai-chip">Pick individually</div><div class="w-ai-chip">Skip</div></div></div></div>
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Your resume shows 15 years of experience but you selected "Senior (5-8 yr)". Update to <strong>Staff (8+ yr)</strong>?<div class="w-ai-chips"><div class="w-ai-chip">✓ Update to Staff</div><div class="w-ai-chip">Keep Senior</div></div></div></div>
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">I see customer service infrastructure experience. Add <strong>"Infrastructure Engineer"</strong> to your target roles?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add it</div><div class="w-ai-chip">No thanks</div></div></div></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:24px">
-              <div class="w-btn w-btn-outline">Skip this step</div>
-              <div class="w-btn w-btn-primary" style="background:#22c55e">Complete Setup ✓</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Step 5 — AI Profile Review (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div></div>
-            <div class="w-onboard-h">Let's refine your profile</div>
-            <div class="w-onboard-sub">I analyzed your resume and have suggestions.</div>
-            <div class="w-ai">
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Your resume mentions <strong>Elasticsearch</strong>, <strong>Grafana</strong>, and <strong>Laravel</strong> but you didn't list these. Add them?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add all three</div><div class="w-ai-chip">Pick individually</div><div class="w-ai-chip">Skip</div></div></div></div>
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">15 years experience but selected "Senior". Update to <strong>Staff (8+ yr)</strong>?<div class="w-ai-chips"><div class="w-ai-chip">✓ Update to Staff</div><div class="w-ai-chip">Keep Senior</div></div></div></div>
-              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Add <strong>"Infrastructure Engineer"</strong> to your target roles?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add it</div><div class="w-ai-chip">No thanks</div></div></div></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:24px">
-              <div class="w-btn w-btn-outline">Skip this step</div>
-              <div class="w-btn w-btn-primary" style="background:#22c55e">Complete Setup ✓</div>
-            </div>
           </div>
         </div>
       </div>
@@ -1838,49 +1646,12 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   <div class="section-title">Onboarding — Target Roles</div>
   <div class="section-desc">Step 2: User selects preferred job titles from common options, plus freeform input. Multi-select with chips.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Step 2 — Target Roles (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Step 2 — Target Roles</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
         <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
-          <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div></div>
-            <div class="w-onboard-h">What roles are you looking for?</div>
-            <div class="w-onboard-sub">Select all that apply. You can always change these later.</div>
-            <div class="w-group">
-              <label class="w-label">Common roles</label>
-              <div class="w-chips">
-                <div class="w-chip selected">Software Engineer</div>
-                <div class="w-chip selected">Backend Engineer</div>
-                <div class="w-chip">Frontend Engineer</div>
-                <div class="w-chip">Full Stack Engineer</div>
-                <div class="w-chip selected">Platform Engineer</div>
-                <div class="w-chip">DevOps Engineer</div>
-                <div class="w-chip">SRE</div>
-                <div class="w-chip">Data Engineer</div>
-                <div class="w-chip">Engineering Manager</div>
-                <div class="w-chip">Staff Engineer</div>
-              </div>
-            </div>
-            <div class="w-group">
-              <label class="w-label">Add custom role</label>
-              <input class="w-input" placeholder="e.g. Infrastructure Engineer" readonly>
-              <div class="w-hint">Press Enter to add</div>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:24px">
-              <div class="w-btn w-btn-secondary">← Back</div>
-              <div class="w-btn w-btn-primary">Continue →</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Step 2 — Target Roles (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body dk w-center">
           <div class="w-card">
             <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div></div>
             <div class="w-onboard-h">What roles are you looking for?</div>
@@ -1921,9 +1692,9 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   <div class="section-title">Onboarding — Skills & Preferences</div>
   <div class="section-desc">Step 3: Tag-based skill input, remote preference, and employment type selection.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Step 3 — Skills (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Step 3 — Skills</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
         <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
@@ -1968,43 +1739,34 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="section" id="onboard-step4">
+  <div class="section-step">STEP 7 OF 22</div>
+  <div class="section-title">Onboarding — Resume Upload</div>
+  <div class="section-desc">Step 4 of onboarding: Upload resume for AI skill extraction and profile building.</div>
+
+  <!-- Step 4: Resume Upload -->
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Step 3 — Skills (Dark)</div>
-      <div class="wf-dark">
+      <div class="wireframe-label"><div class="dot light"></div> Step 4 — Resume Upload</div>
+      <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
-        <div class="wf-body dk w-center">
+        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
           <div class="w-card">
-            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div><div class="w-onboard-dot"></div></div>
-            <div class="w-onboard-h">Skills & preferences</div>
-            <div class="w-onboard-sub">Help us understand what you bring and what you want.</div>
-            <div class="w-group">
-              <label class="w-label">Your skills</label>
-              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
-                <span class="w-tag w-tag-accent">Go ✕</span>
-                <span class="w-tag w-tag-accent">PostgreSQL ✕</span>
-                <span class="w-tag w-tag-accent">Docker ✕</span>
-                <span class="w-tag w-tag-accent">React ✕</span>
-                <span class="w-tag w-tag-accent">TypeScript ✕</span>
-              </div>
-              <input class="w-input" placeholder="Type a skill and press Enter..." readonly style="font-size:12px">
+            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div></div>
+            <div class="w-onboard-h">Upload your resume</div>
+            <div class="w-onboard-sub">We'll extract skills and experience to improve your matches.</div>
+            <div class="w-upload" style="margin-bottom:16px">
+              <div style="font-size:28px;margin-bottom:6px">📄</div>
+              <div style="font-weight:600;color:var(--wtext)">Drag and drop your resume</div>
+              <div>or <span style="color:var(--waccent);font-weight:600">browse files</span></div>
+              <div style="margin-top:6px;font-size:10px">PDF or DOCX · max 5MB</div>
             </div>
-            <div class="w-group">
-              <label class="w-label">Remote preference</label>
-              <div class="w-chips">
-                <div class="w-chip selected">Remote only</div>
-                <div class="w-chip">Hybrid</div>
-                <div class="w-chip">On-site</div>
-                <div class="w-chip">No preference</div>
-              </div>
-            </div>
-            <div class="w-group">
-              <label class="w-label">Employment type</label>
-              <div class="w-chips">
-                <div class="w-chip selected">Full-time</div>
-                <div class="w-chip">Contract</div>
-                <div class="w-chip">Part-time</div>
-                <div class="w-chip">Freelance</div>
-              </div>
+            <div style="padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;display:flex;align-items:center;gap:8px">
+              <span>✓</span>
+              <div><div style="font-size:12px;font-weight:600;color:#166534">Resume_2026.pdf</div><div style="font-size:10px;color:#888">324 KB</div></div>
             </div>
             <div style="display:flex;justify-content:space-between;margin-top:24px">
               <div class="w-btn w-btn-secondary">← Back</div>
@@ -2017,45 +1779,169 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   </div>
 </section>
 
+<section class="section" id="upload-progress">
+  <div class="section-step">STEP 7B OF 22</div>
+  <div class="section-title">Resume Upload Progress</div>
+  <div class="section-desc">Three-state upload flow: (1) Drop zone → (2) Uploading with progress bar → (3) Parsing/extracting with AI indicator. Shows in onboarding Step 4 and Resumes page.</div>
 
-<!-- ═══ PART 4: CORE APP SCREENS ═══ -->
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> Uploading State</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding — uploading</div></div>
+        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
+          <div class="w-card">
+            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div></div>
+            <div class="w-onboard-h">Resume</div>
+            <div class="w-onboard-sub">Uploading your resume…</div>
+
+            <!-- Uploading state -->
+            <div style="border:2px solid var(--waccent);border-radius:10px;padding:24px;text-align:center;background:var(--waccent-bg);margin-bottom:16px">
+              <div style="font-size:28px;margin-bottom:8px">📄</div>
+              <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:4px">Ahmed_Resume_2026.pdf</div>
+              <div style="font-size:11px;color:var(--wtext3);margin-bottom:12px">847 KB · Uploading…</div>
+              <div class="w-progress" style="margin-bottom:8px">
+                <div class="w-progress-bar" style="width:68%"></div>
+              </div>
+              <div style="font-size:10px;color:var(--wtext4)">68% · 2s remaining</div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;margin-top:24px">
+              <div class="w-btn w-btn-secondary" style="opacity:0.5">← Back</div>
+              <div class="w-btn w-btn-primary" style="opacity:0.5">Continue →</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> AI Parsing State</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding — parsing</div></div>
+        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
+          <div class="w-card">
+            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot"></div></div>
+            <div class="w-onboard-h">Resume</div>
+            <div class="w-onboard-sub">Extracting your experience…</div>
+
+            <!-- AI parsing state -->
+            <div style="border:2px solid var(--waccent);border-radius:10px;padding:24px;text-align:center;background:var(--waccent-bg);margin-bottom:16px">
+              <div class="w-ai-avatar" style="width:36px;height:36px;font-size:14px;margin:0 auto 10px">AI</div>
+              <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:8px">Parsing your resume…</div>
+              <div style="font-size:11px;color:var(--wtext3);margin-bottom:16px;line-height:1.6">Extracting skills, experience, and preferences<br>to build your profile automatically.</div>
+
+              <div style="text-align:left;background:var(--wbg);border:1px solid var(--wborder);border-radius:8px;padding:12px;font-size:11px;color:var(--wtext3);line-height:2">
+                <div style="display:flex;align-items:center;gap:6px"><span style="color:var(--wgreen)">✓</span> Name, email, location</div>
+                <div style="display:flex;align-items:center;gap:6px"><span style="color:var(--wgreen)">✓</span> 15 years experience detected</div>
+                <div style="display:flex;align-items:center;gap:6px"><span style="color:var(--wgreen)">✓</span> 8 skills extracted</div>
+                <div style="display:flex;align-items:center;gap:6px"><span style="color:var(--waccent)">⟳</span> Analyzing work history…</div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;margin-top:24px">
+              <div class="w-btn w-btn-secondary" style="opacity:0.5">← Back</div>
+              <div class="w-btn w-btn-primary" style="opacity:0.5">Continue →</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="onboard-step5">
+  <div class="section-step">STEP 8 OF 22</div>
+  <div class="section-title">Onboarding — AI Profile Review</div>
+  <div class="section-desc">Step 5 of onboarding: AI analyzes resume and suggests profile refinements.</div>
+
+  <!-- Step 5: AI Follow-Up -->
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> Step 5 — AI Profile Review</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding</div></div>
+        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
+          <div class="w-card">
+            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div></div>
+            <div class="w-onboard-h">Let's refine your profile</div>
+            <div class="w-onboard-sub">I analyzed your resume and have suggestions.</div>
+            <div class="w-ai">
+              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Your resume mentions <strong>Elasticsearch</strong>, <strong>Grafana</strong>, and <strong>Laravel</strong> but you didn't list these as skills. Add them?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add all three</div><div class="w-ai-chip">Pick individually</div><div class="w-ai-chip">Skip</div></div></div></div>
+              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">Your resume shows 15 years of experience but you selected "Senior (5-8 yr)". Update to <strong>Staff (8+ yr)</strong>?<div class="w-ai-chips"><div class="w-ai-chip">✓ Update to Staff</div><div class="w-ai-chip">Keep Senior</div></div></div></div>
+              <div class="w-ai-msg"><div class="w-ai-avatar">AI</div><div class="w-ai-bubble">I see customer service infrastructure experience. Add <strong>"Infrastructure Engineer"</strong> to your target roles?<div class="w-ai-chips"><div class="w-ai-chip">✓ Add it</div><div class="w-ai-chip">No thanks</div></div></div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:24px">
+              <div class="w-btn w-btn-outline">Skip this step</div>
+              <div class="w-btn w-btn-primary" style="background:#22c55e">Complete Setup ✓</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="onboard-complete">
+  <div class="section-step">STEP 9 OF 22</div>
+  <div class="section-title">Onboarding Complete</div>
+  <div class="section-desc">Celebration screen shown after the user completes Step 5 of onboarding. Transitions them into the dashboard with clear expectations about what happens next.</div>
+
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> Light</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/onboarding/complete</div></div>
+        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#fafaff,#fff)">
+          <div class="w-card" style="text-align:center">
+            <div class="w-onboard-progress"><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div><div class="w-onboard-dot filled"></div></div>
+            <div style="margin:20px 0">
+              <div class="w-confirm-icon">🎉</div>
+              <div style="font-size:24px;font-weight:700;color:var(--wtext);margin-bottom:6px">You're all set!</div>
+              <div style="font-size:14px;color:var(--wtext2);margin-bottom:24px;line-height:1.6">We're building your personalized job feed now.<br>This usually takes under a minute.</div>
+            </div>
+
+            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:16px;text-align:left;margin-bottom:20px">
+              <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:10px">What happens next</div>
+              <div style="font-size:12px;color:var(--wtext3);line-height:2">
+                ✅ Your profile is ready<br>
+                ⏳ Scanning jobs from 4 ATS platforms…<br>
+                ⏳ Matching jobs to your skills + preferences…<br>
+                📬 You'll get a daily digest with new matches
+              </div>
+            </div>
+
+            <div class="w-progress" style="margin-bottom:16px">
+              <div class="w-progress-bar" style="width:65%"></div>
+            </div>
+            <div style="font-size:11px;color:var(--wtext4);margin-bottom:20px">Scanning Greenhouse, Lever, Ashby, RemoteOK…</div>
+
+            <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Go to Dashboard →</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<!-- ═══ PART 5: MAIN APPLICATION ═══ -->
 
 
 <section class="section" id="dashboard">
-  <div class="section-step">STEP 9 OF 18</div>
+  <div class="section-step">STEP 10 OF 22</div>
   <div class="section-title">Dashboard</div>
   <div class="section-desc">Home screen after onboarding. Stats, top matches, quick actions.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard</div></div>
         <div class="wf-body lt w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item active">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-              <div><div class="w-page-title">Good morning, Ahmed</div><div class="w-page-sub">2 applications remaining today</div></div>
-              <div class="w-btn w-btn-primary w-btn-sm">Browse Jobs →</div>
-            </div>
-            <div class="w-stats">
-              <div class="w-stat"><div class="w-stat-val" style="color:var(--waccent)">12</div><div class="w-stat-label">New matches</div></div>
-              <div class="w-stat"><div class="w-stat-val">3</div><div class="w-stat-label">Drafts pending</div></div>
-              <div class="w-stat"><div class="w-stat-val" style="color:var(--wgreen)">8</div><div class="w-stat-label">Submitted</div></div>
-              <div class="w-stat"><div class="w-stat-val" style="color:var(--worange)">2</div><div class="w-stat-label">Interviewing</div></div>
-            </div>
-            <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:10px">Top Matches</div>
-            <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">S</div><div class="w-job-body"><div class="w-job-title">Senior Backend Engineer</div><div class="w-job-company">Stripe · Remote EU</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-high">92%</span><span class="w-job-time">2h ago</span></div></div></div>
-            <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">D</div><div class="w-job-body"><div class="w-job-title">Staff Platform Engineer</div><div class="w-job-company">Datadog · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-high">88%</span><span class="w-job-time">5h ago</span></div></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard</div></div>
-        <div class="wf-body dk w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item active">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
@@ -2085,7 +1971,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
   <div class="wireframe-pair">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Empty Dashboard (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Empty Dashboard</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard</div></div>
         <div class="wf-body lt w-app">
@@ -2112,7 +1998,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
       </div>
     </div>
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Empty Tracker (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Empty Tracker</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications</div></div>
         <div class="wf-body lt w-app">
@@ -2132,12 +2018,73 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   </div>
 </section>
 
+<section class="section" id="skeletons">
+  <div class="section-step">SUPPLEMENTARY</div>
+  <div class="section-title">Loading States</div>
+  <div class="section-desc">Skeleton shimmer screens for initial page loads. Dashboard and Job Feed skeletons mirror the real layout so content pops in without layout shift.</div>
+
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> Dashboard Loading</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard — loading</div></div>
+        <div class="wf-body lt w-app">
+          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item active">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
+          <div class="w-main">
+            <div style="margin-bottom:16px">
+              <div class="w-skeleton w60" style="height:20px;margin-bottom:6px"></div>
+              <div class="w-skeleton w40" style="height:12px"></div>
+            </div>
+            <div class="w-stats">
+              <div class="w-stat"><div class="w-skeleton w40" style="height:24px;margin-bottom:6px"></div><div class="w-skeleton w60" style="height:10px"></div></div>
+              <div class="w-stat"><div class="w-skeleton w40" style="height:24px;margin-bottom:6px"></div><div class="w-skeleton w60" style="height:10px"></div></div>
+              <div class="w-stat"><div class="w-skeleton w40" style="height:24px;margin-bottom:6px"></div><div class="w-skeleton w60" style="height:10px"></div></div>
+              <div class="w-stat"><div class="w-skeleton w40" style="height:24px;margin-bottom:6px"></div><div class="w-skeleton w60" style="height:10px"></div></div>
+            </div>
+            <div class="w-card-box"><div class="w-skeleton w80" style="margin-bottom:6px"></div><div class="w-skeleton w60"></div></div>
+            <div class="w-card-box"><div class="w-skeleton w70" style="margin-bottom:6px"></div><div class="w-skeleton w40"></div></div>
+            <div class="w-card-box"><div class="w-skeleton w90" style="margin-bottom:6px"></div><div class="w-skeleton w60"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wireframe-single">
+    <div>
+      <div class="wireframe-label"><div class="dot light"></div> Job Feed Loading</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs — loading</div></div>
+        <div class="wf-body lt w-app">
+          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
+          <div class="w-main">
+            <div style="margin-bottom:16px">
+              <div class="w-skeleton w40" style="height:20px;margin-bottom:6px"></div>
+              <div class="w-skeleton" style="height:12px;width:30%"></div>
+            </div>
+            <div class="w-skeleton" style="height:36px;margin-bottom:12px;border-radius:8px"></div>
+            <div style="display:flex;gap:6px;margin-bottom:16px">
+              <div class="w-skeleton" style="height:28px;width:60px;border-radius:16px"></div>
+              <div class="w-skeleton" style="height:28px;width:80px;border-radius:16px"></div>
+              <div class="w-skeleton" style="height:28px;width:55px;border-radius:16px"></div>
+              <div class="w-skeleton" style="height:28px;width:50px;border-radius:16px"></div>
+            </div>
+            <div class="w-card-box" style="padding:16px"><div style="display:flex;gap:12px"><div class="w-skeleton" style="width:36px;height:36px;border-radius:7px;flex-shrink:0"></div><div style="flex:1"><div class="w-skeleton w70" style="margin-bottom:6px"></div><div class="w-skeleton w40" style="height:10px;margin-bottom:6px"></div><div style="display:flex;gap:4px"><div class="w-skeleton" style="width:40px;height:18px;border-radius:4px"></div><div class="w-skeleton" style="width:50px;height:18px;border-radius:4px"></div></div></div><div class="w-skeleton" style="width:40px;height:24px;border-radius:5px"></div></div></div>
+            <div class="w-card-box" style="padding:16px"><div style="display:flex;gap:12px"><div class="w-skeleton" style="width:36px;height:36px;border-radius:7px;flex-shrink:0"></div><div style="flex:1"><div class="w-skeleton w80" style="margin-bottom:6px"></div><div class="w-skeleton w40" style="height:10px;margin-bottom:6px"></div><div style="display:flex;gap:4px"><div class="w-skeleton" style="width:35px;height:18px;border-radius:4px"></div><div class="w-skeleton" style="width:45px;height:18px;border-radius:4px"></div></div></div><div class="w-skeleton" style="width:40px;height:24px;border-radius:5px"></div></div></div>
+            <div class="w-card-box" style="padding:16px"><div style="display:flex;gap:12px"><div class="w-skeleton" style="width:36px;height:36px;border-radius:7px;flex-shrink:0"></div><div style="flex:1"><div class="w-skeleton w60" style="margin-bottom:6px"></div><div class="w-skeleton" style="width:30%;height:10px;margin-bottom:6px"></div><div style="display:flex;gap:4px"><div class="w-skeleton" style="width:55px;height:18px;border-radius:4px"></div><div class="w-skeleton" style="width:40px;height:18px;border-radius:4px"></div></div></div><div class="w-skeleton" style="width:40px;height:24px;border-radius:5px"></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section" id="job-feed">
-  <div class="section-step">STEP 10 OF 22</div>
+  <div class="section-step">STEP 11 OF 22</div>
   <div class="section-title">Job Feed</div>
   <div class="section-desc">Filterable list of discovered jobs, ranked by match score. Each card shows key signals at a glance.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -2145,32 +2092,22 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
         <div class="wf-body lt w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-              <div><div class="w-page-title">Jobs</div><div class="w-page-sub">47 matches found · Sorted by relevance</div></div>
-              <div class="w-btn w-btn-outline w-btn-sm">⟳ Refresh</div>
-            </div>
-            <div class="w-filters">
-                <div class="w-filter active">All Jobs</div>
-                <div class="w-filter">≥ 80% Match</div>
-                <div class="w-filter">Remote</div>
-                <div class="w-filter">Berlin</div>
-                <div class="w-filter">Posted &lt; 7d</div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+              <div><div class="w-page-title">Jobs</div><div class="w-page-sub">47 matches found</div></div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <div class="w-btn w-btn-outline w-btn-sm">⟳ Refresh</div>
               </div>
-            <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">S</div><div class="w-job-body"><div class="w-job-title">Senior Backend Engineer</div><div class="w-job-company">Stripe · Remote EU</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-high">92%</span><span class="w-job-time">2h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">D</div><div class="w-job-body"><div class="w-job-title">Staff Platform Engineer</div><div class="w-job-company">Datadog · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-high">88%</span><span class="w-job-time">5h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">V</div><div class="w-job-body"><div class="w-job-title">Backend Engineer</div><div class="w-job-company">Vercel · Remote</div><div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">79%</span><span class="w-job-time">8h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">K</div><div class="w-job-body"><div class="w-job-title">Senior Software Engineer</div><div class="w-job-company">Klarna · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-orange">Java</span><span class="w-tag w-tag-muted">On-site</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">74%</span><span class="w-job-time">1d ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">N</div><div class="w-job-body"><div class="w-job-title">Infrastructure Engineer</div><div class="w-job-company">N26 · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Terraform</span><span class="w-tag w-tag-green">AWS</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">71%</span><span class="w-job-time">1d ago</span></div></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs</div></div>
-        <div class="wf-body dk w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-              <div><div class="w-page-title">Jobs</div><div class="w-page-sub">47 matches found · Sorted by relevance</div></div>
-              <div class="w-btn w-btn-outline w-btn-sm">⟳ Refresh</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+              <input class="w-input" placeholder="Search by title, company, or keyword…" readonly style="font-size:12px;flex:1;padding:8px 12px">
+              <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--wtext3);white-space:nowrap">
+                Sort:
+                <select style="background:var(--wbg2);border:1px solid var(--wborder2);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--wtext);font-family:var(--sans)" disabled>
+                  <option>Relevance</option>
+                  <option>Newest</option>
+                  <option>Highest match</option>
+                </select>
+              </div>
             </div>
             <div class="w-filters">
                 <div class="w-filter active">All Jobs</div>
@@ -2178,6 +2115,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 <div class="w-filter">Remote</div>
                 <div class="w-filter">Berlin</div>
                 <div class="w-filter">Posted &lt; 7d</div>
+                <div class="w-filter">🔖 Saved</div>
               </div>
             <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">S</div><div class="w-job-body"><div class="w-job-title">Senior Backend Engineer</div><div class="w-job-company">Stripe · Remote EU</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-high">92%</span><span class="w-job-time">2h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">D</div><div class="w-job-body"><div class="w-job-title">Staff Platform Engineer</div><div class="w-job-company">Datadog · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-high">88%</span><span class="w-job-time">5h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">V</div><div class="w-job-body"><div class="w-job-title">Backend Engineer</div><div class="w-job-company">Vercel · Remote</div><div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">79%</span><span class="w-job-time">8h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">K</div><div class="w-job-body"><div class="w-job-title">Senior Software Engineer</div><div class="w-job-company">Klarna · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-orange">Java</span><span class="w-tag w-tag-muted">On-site</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">74%</span><span class="w-job-time">1d ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">N</div><div class="w-job-body"><div class="w-job-title">Infrastructure Engineer</div><div class="w-job-company">N26 · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Terraform</span><span class="w-tag w-tag-green">AWS</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">71%</span><span class="w-job-time">1d ago</span></div></div></div>
           </div>
@@ -2187,88 +2125,108 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   </div>
 </section>
 
-<section class="section" id="job-detail">
-  <div class="section-step">STEP 11 OF 22</div>
-  <div class="section-title">Job Detail + Match Insights</div>
-  <div class="section-desc">Full job description with structured match breakdown. Seven weighted signals explain why this job matches (or doesn't). Skills highlighted as matched, missing, or partial.</div>
+<section class="section" id="saved-jobs">
+  <div class="section-step">STEP 12 OF 22</div>
+  <div class="section-title">Saved Jobs</div>
+  <div class="section-desc">Bookmarked jobs the user saved for later. Accessible via a "Saved" filter on the Job Feed, or from a dedicated sidebar item. Bookmark icon on each job card toggles save.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Light</div>
+      <div class="wireframe-label"><div class="dot light"></div> Saved Filter Active</div>
       <div class="wf-light">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs/job_abc123</div></div>
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs?filter=saved</div></div>
         <div class="wf-body lt w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
-            <div style="margin-bottom:16px">
-              <div class="w-btn w-btn-ghost w-btn-sm" style="padding-left:0;margin-bottom:8px">← Back to Jobs</div>
-              <div style="display:flex;justify-content:space-between;align-items:flex-start">
-                <div>
-                  <div class="w-page-title">Senior Backend Engineer</div>
-                  <div class="w-page-sub">Stripe · Remote EU · Full-time · Posted 2h ago</div>
-                </div>
-                <span class="w-score w-score-high" style="font-size:16px;padding:6px 14px">92%</span>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+              <div><div class="w-page-title">Jobs</div><div class="w-page-sub">3 saved jobs</div></div>
+              <div class="w-btn w-btn-outline w-btn-sm">⟳ Refresh</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+              <input class="w-input" placeholder="Search saved jobs…" readonly style="font-size:12px;flex:1;padding:8px 12px">
+              <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--wtext3);white-space:nowrap">
+                Sort:
+                <select style="background:var(--wbg2);border:1px solid var(--wborder2);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--wtext);font-family:var(--sans)" disabled>
+                  <option>Date saved</option>
+                  <option>Relevance</option>
+                  <option>Highest match</option>
+                </select>
               </div>
             </div>
-            <div class="w-cols">
-              <div class="w-col-main">
-                <!-- Job description -->
-                <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:8px">About the role</div>
-                <div style="font-size:12px;color:var(--wtext2);line-height:1.8;margin-bottom:16px">
-                  We're looking for a Senior Backend Engineer to join our Payments Infrastructure team. You'll design, build, and operate systems that process billions of dollars in payments annually. You'll work with a globally distributed team to build highly available, low-latency services.
+            <div class="w-filters">
+              <div class="w-filter">All Jobs</div>
+              <div class="w-filter">≥ 80% Match</div>
+              <div class="w-filter">Remote</div>
+              <div class="w-filter">Berlin</div>
+              <div class="w-filter">Posted &lt; 7d</div>
+              <div class="w-filter active">🔖 Saved</div>
+            </div>
+            <div class="w-card-box">
+              <div class="w-job">
+                <div class="w-job-avatar">S</div>
+                <div class="w-job-body">
+                  <div class="w-job-title">Senior Backend Engineer</div>
+                  <div class="w-job-company">Stripe · Remote EU</div>
+                  <div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div>
                 </div>
-                <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:8px">Requirements</div>
-                <div style="font-size:12px;color:var(--wtext2);line-height:2;margin-bottom:16px">
-                  • 5+ years backend experience<br>
-                  • Strong Go or Java experience<br>
-                  • PostgreSQL / distributed databases<br>
-                  • REST API design at scale<br>
-                  • Experience with CI/CD and Docker
-                </div>
-                <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:8px">Nice to have</div>
-                <div style="font-size:12px;color:var(--wtext2);line-height:2">
-                  • Experience with payment systems<br>
-                  • Kubernetes knowledge<br>
-                  • Familiarity with event-driven architecture
+                <div class="w-job-right">
+                  <span class="w-score w-score-high">92%</span>
+                  <span style="font-size:12px;color:var(--waccent);cursor:default" title="Saved">🔖</span>
+                  <span class="w-job-time">Saved 2d ago</span>
                 </div>
               </div>
-              <div class="w-col-side">
-                <!-- Match breakdown -->
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px;margin-bottom:14px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:10px">Match Breakdown</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Title matches: Senior Backend Engineer</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>4 of 5 required skills match</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Seniority level matches</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Remote matches your preference</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>EU region matches</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Full-time matches</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Posted 2 hours ago</div>
+            </div>
+            <div class="w-card-box">
+              <div class="w-job">
+                <div class="w-job-avatar">D</div>
+                <div class="w-job-body">
+                  <div class="w-job-title">Staff Platform Engineer</div>
+                  <div class="w-job-company">Datadog · Berlin</div>
+                  <div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div>
                 </div>
-                <!-- Skills match -->
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px;margin-bottom:14px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:10px">Skills Match</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:5px">
-                    <span class="w-tag w-tag-green">Go ✓</span>
-                    <span class="w-tag w-tag-green">PostgreSQL ✓</span>
-                    <span class="w-tag w-tag-green">REST APIs ✓</span>
-                    <span class="w-tag w-tag-green">Docker ✓</span>
-                    <span class="w-tag w-tag-orange">Java ⚠</span>
-                  </div>
+                <div class="w-job-right">
+                  <span class="w-score w-score-high">88%</span>
+                  <span style="font-size:12px;color:var(--waccent);cursor:default" title="Saved">🔖</span>
+                  <span class="w-job-time">Saved 3d ago</span>
                 </div>
-                <!-- CTA -->
-                <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Start Application →</div>
-                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">2 of 2 daily applications remaining</div>
               </div>
+            </div>
+            <div class="w-card-box">
+              <div class="w-job">
+                <div class="w-job-avatar">V</div>
+                <div class="w-job-body">
+                  <div class="w-job-title">Backend Engineer</div>
+                  <div class="w-job-company">Vercel · Remote</div>
+                  <div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div>
+                </div>
+                <div class="w-job-right">
+                  <span class="w-score w-score-mid">79%</span>
+                  <span style="font-size:12px;color:var(--waccent);cursor:default" title="Saved">🔖</span>
+                  <span class="w-job-time">Saved 5d ago</span>
+                </div>
+              </div>
+            </div>
+            <div style="text-align:center;padding:20px;font-size:12px;color:var(--wtext4)">
+              Showing all 3 saved jobs · <span style="color:var(--waccent)">Browse more jobs</span>
             </div>
           </div>
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="section" id="job-detail">
+  <div class="section-step">STEP 13 OF 22</div>
+  <div class="section-title">Job Detail + Match Insights</div>
+  <div class="section-desc">Full job description with structured match breakdown. Seven weighted signals explain why this job matches (or doesn't). Skills highlighted as matched, missing, or partial.</div>
+
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
+      <div class="wireframe-label"><div class="dot light"></div> Light</div>
+      <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs/job_abc123</div></div>
-        <div class="wf-body dk w-app">
+        <div class="wf-body lt w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
             <div style="margin-bottom:16px">
@@ -2339,66 +2297,17 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="application">
-  <div class="section-step">STEPS 12–13 OF 22</div>
+  <div class="section-step">STEP 14–15 OF 22</div>
   <div class="section-title">Application Workspace</div>
   <div class="section-desc">Two states: AI generating the cover letter (loading skeleton + progress), and ready-for-review (editable textarea, regenerate, submit). Human-in-the-loop — nothing goes out without approval.</div>
 
   <!-- State 1: AI Generating -->
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Generating (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Generating</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_new</div></div>
         <div class="wf-body lt w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="margin-bottom:16px">
-              <div class="w-btn w-btn-ghost w-btn-sm" style="padding-left:0;margin-bottom:8px">← Back to Job Detail</div>
-              <div class="w-page-title">Application: Senior Backend Engineer</div>
-              <div class="w-page-sub">Stripe · Draft</div>
-            </div>
-            <div class="w-cols">
-              <div class="w-col-main">
-                <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:10px">Cover Letter</div>
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:20px;margin-bottom:12px">
-                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-                    <div class="w-ai-avatar">AI</div>
-                    <div style="font-size:12px;font-weight:600;color:var(--waccent)">Generating cover letter...</div>
-                  </div>
-                  <div class="w-skeleton w90"></div>
-                  <div class="w-skeleton w80"></div>
-                  <div class="w-skeleton w60"></div>
-                  <div class="w-skeleton w90"></div>
-                  <div class="w-skeleton w70"></div>
-                  <div class="w-skeleton w40"></div>
-                  <div style="margin-top:12px">
-                    <div class="w-progress"><div class="w-progress-bar" style="width:65%"></div></div>
-                    <div style="font-size:10px;color:var(--wtext4);margin-top:4px">Analyzing job requirements and your profile...</div>
-                  </div>
-                </div>
-              </div>
-              <div class="w-col-side">
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px;margin-bottom:12px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Resume</div>
-                  <div class="w-file"><div class="w-file-icon">📄</div><div class="w-file-info"><div class="w-file-name">Resume_2026.pdf</div><div class="w-file-meta">Primary · 324 KB</div></div></div>
-                </div>
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:6px">Match: 92%</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Title match</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>4/5 skills</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Remote EU</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Generating (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_new</div></div>
-        <div class="wf-body dk w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
             <div style="margin-bottom:16px">
@@ -2446,72 +2355,12 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   </div>
 
   <!-- State 2: Ready for Review -->
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot light"></div> Ready to Submit (Light)</div>
+      <div class="wireframe-label"><div class="dot light"></div> Ready to Submit</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_new</div></div>
         <div class="wf-body lt w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="margin-bottom:16px">
-              <div class="w-btn w-btn-ghost w-btn-sm" style="padding-left:0;margin-bottom:8px">← Back to Job Detail</div>
-              <div class="w-page-title">Application: Senior Backend Engineer</div>
-              <div class="w-page-sub">Stripe · Draft — Ready for review</div>
-            </div>
-            <div class="w-cols">
-              <div class="w-col-main">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <div style="font-size:13px;font-weight:600;color:var(--wtext)">Cover Letter</div>
-                  <div style="display:flex;gap:6px">
-                    <div class="w-btn w-btn-outline w-btn-sm">⟳ Regenerate</div>
-                    <div class="w-btn w-btn-outline w-btn-sm">📋 Copy</div>
-                  </div>
-                </div>
-                <div class="w-textarea" style="min-height:200px;color:var(--wtext);background:var(--wbg);border-color:var(--wborder)">Dear Hiring Team,
-
-I'm excited to apply for the Senior Backend Engineer position at Stripe. With 15 years of software engineering experience and a strong focus on Go-based backend systems, I believe I can make a meaningful contribution to your Payments Infrastructure team.
-
-In my current role at Omio, I design and build customer service infrastructure that handles high-throughput operations. I work extensively with Go, PostgreSQL, Elasticsearch, and Docker — directly relevant to your tech stack. I've led migration projects from legacy systems to modern architectures, demonstrating the kind of large-scale system thinking your team values.
-
-I'm particularly drawn to Stripe's mission of increasing the GDP of the internet. The challenge of building highly available, low-latency payment systems at global scale is exactly the kind of problem I thrive on.
-
-Looking forward to discussing how I can contribute to your team.
-
-Best regards,
-Ahmed Tamjid</div>
-                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
-                  <div class="w-btn w-btn-secondary">Save Draft</div>
-                  <div class="w-btn w-btn-primary" style="background:#22c55e">Submit Application ✓</div>
-                </div>
-              </div>
-              <div class="w-col-side">
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px;margin-bottom:12px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Resume</div>
-                  <div class="w-file"><div class="w-file-icon">📄</div><div class="w-file-info"><div class="w-file-name">Resume_2026.pdf</div><div class="w-file-meta">Primary · 324 KB</div></div></div>
-                  <div class="w-btn w-btn-ghost w-btn-sm" style="margin-top:6px;padding-left:0">Change resume</div>
-                </div>
-                <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:14px;margin-bottom:12px">
-                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:6px">Match: 92%</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Title match</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>4/5 skills</div>
-                  <div class="w-match"><div class="w-match-icon w-match-pass">✓</div>Remote EU</div>
-                </div>
-                <div style="background:var(--waccent-bg);border:1px solid var(--waccent);border-radius:10px;padding:14px">
-                  <div style="font-size:11px;font-weight:600;color:var(--waccent);margin-bottom:4px">💡 Tip</div>
-                  <div style="font-size:11px;color:var(--wtext2);line-height:1.6">After submitting, you'll copy this cover letter to Stripe's Greenhouse form and upload your resume manually.</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Ready to Submit (Dark)</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_new</div></div>
-        <div class="wf-body dk w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
             <div style="margin-bottom:16px">
@@ -2571,11 +2420,11 @@ Ahmed Tamjid</div>
 </section>
 
 <section class="section" id="submitted">
-  <div class="section-step">STEP 14 OF 18</div>
+  <div class="section-step">STEP 16 OF 22</div>
   <div class="section-title">Application Submitted</div>
   <div class="section-desc">Confirmation after user approves submission. Clear next steps and celebration moment.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -2603,29 +2452,90 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="section" id="app-detail">
+  <div class="section-step">STEP 17 OF 22</div>
+  <div class="section-title">Application Detail (Post-Submit)</div>
+  <div class="section-desc">Clicking a tracker card opens this detail view. Shows submitted cover letter, status history, user notes, and quick actions to update status or withdraw.</div>
+
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_xyz</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card" style="text-align:center">
-            <div class="w-confirm-icon">🎉</div>
-            <div style="font-size:22px;font-weight:700;color:var(--wtext);margin-bottom:6px">Application Submitted!</div>
-            <div style="font-size:14px;color:var(--wtext2);margin-bottom:24px">Senior Backend Engineer at Stripe</div>
-            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:16px;text-align:left;margin-bottom:24px">
-              <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:10px">What's next?</div>
-              <div style="font-size:12px;color:var(--wtext2);line-height:2">
-                <div>📋 Copy your cover letter and apply on <span style="color:var(--waccent)">Greenhouse ↗</span></div>
-                <div>📄 Download your resume to upload</div>
-                <div>📊 Track status updates in your tracker</div>
-                <div>🔔 Included in your daily digest</div>
+      <div class="wireframe-label"><div class="dot light"></div> Light</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_abc123</div></div>
+        <div class="wf-body lt w-app">
+          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
+          <div class="w-main" style="overflow-y:auto">
+            <div class="w-btn w-btn-ghost w-btn-sm" style="padding-left:0;margin-bottom:12px">← Back to Applications</div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+              <div>
+                <div class="w-page-title">Senior Backend Engineer</div>
+                <div class="w-page-sub">Stripe · Remote EU · Applied 1d ago</div>
+              </div>
+              <span class="w-tag w-tag-accent" style="font-size:11px">Submitted</span>
+            </div>
+
+            <div class="w-cols">
+              <div class="w-col-main">
+                <!-- Status update -->
+                <div style="margin-bottom:16px">
+                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Update Status</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <div class="w-btn w-btn-outline w-btn-sm">📞 Phone Screen</div>
+                    <div class="w-btn w-btn-outline w-btn-sm">🏢 On-site</div>
+                    <div class="w-btn w-btn-outline w-btn-sm" style="border-color:var(--wgreen);color:var(--wgreen)">🎉 Offer</div>
+                    <div class="w-btn w-btn-outline w-btn-sm" style="border-color:var(--wred);color:var(--wred)">✕ Rejected</div>
+                    <div class="w-btn w-btn-outline w-btn-sm" style="opacity:0.6">↩ Withdraw</div>
+                  </div>
+                </div>
+
+                <!-- Cover letter -->
+                <div style="margin-bottom:16px">
+                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Submitted Cover Letter</div>
+                  <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:8px;padding:14px;font-size:12px;color:var(--wtext2);line-height:1.8">
+                    Dear Hiring Team,<br><br>
+                    I'm excited to apply for the Senior Backend Engineer role at Stripe. With 15 years of experience building distributed systems in Go, and deep expertise in PostgreSQL and event-driven architectures, I'm confident I can contribute to Stripe's mission of increasing the GDP of the internet.<br><br>
+                    In my current role at Omio, I've led the design of bulk refund processing systems handling thousands of bookings weekly, and built API monitoring infrastructure across 48+ endpoints…<br><br>
+                    <span style="color:var(--wtext4)">[Full letter truncated — scroll to read]</span>
+                  </div>
+                </div>
+
+                <!-- Notes -->
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Notes</div>
+                  <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:8px;padding:10px;font-size:12px;color:var(--wtext2);margin-bottom:6px">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                      <span style="font-weight:600;color:var(--wtext)">Recruiter email</span>
+                      <span style="font-size:10px;color:var(--wtext4)">1d ago</span>
+                    </div>
+                    Recruiter said they'll get back within 5 business days.
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <input class="w-input" placeholder="Add a note…" readonly style="font-size:12px;flex:1;padding:8px 12px">
+                    <div class="w-btn w-btn-primary w-btn-sm">Add</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="w-col-side">
+                <div style="font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Timeline</div>
+                <div style="border-left:2px solid var(--wborder);padding-left:12px;font-size:11px;color:var(--wtext3)">
+                  <div style="margin-bottom:12px;position:relative"><div style="position:absolute;left:-17px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--waccent)"></div><div style="font-weight:600;color:var(--wtext)">Submitted</div><div>Feb 21, 2026 · 10:34 AM</div></div>
+                  <div style="margin-bottom:12px;position:relative"><div style="position:absolute;left:-17px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--wbg3)"></div><div style="font-weight:600;color:var(--wtext)">Draft created</div><div>Feb 21, 2026 · 10:12 AM</div></div>
+                  <div style="position:relative"><div style="position:absolute;left:-17px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--wbg3)"></div><div style="font-weight:600;color:var(--wtext)">Job discovered</div><div>Feb 20, 2026</div></div>
+                </div>
+
+                <div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--wtext);margin-bottom:8px">Job Details</div>
+                <div style="font-size:11px;color:var(--wtext3);line-height:2">
+                  Match score: <span class="w-score w-score-high" style="font-size:10px">92%</span><br>
+                  Source: Greenhouse<br>
+                  Location: Remote EU<br>
+                  Type: Full-time
+                </div>
               </div>
             </div>
-            <div style="display:flex;gap:10px;justify-content:center">
-              <div class="w-btn w-btn-primary">Go to Tracker →</div>
-              <div class="w-btn w-btn-outline">Browse More Jobs</div>
-            </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 of 2 daily applications used</div>
           </div>
         </div>
       </div>
@@ -2634,11 +2544,11 @@ Ahmed Tamjid</div>
 </section>
 
 <section class="section" id="tracker">
-  <div class="section-step">STEP 15 OF 22</div>
+  <div class="section-step">STEP 18 OF 22</div>
   <div class="section-title">Application Tracker</div>
   <div class="section-desc">Kanban-style board view with columns for each status: Draft → Submitted → Interviewing → Offer → Rejected. Users manually update status as they progress.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -2738,114 +2648,20 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications</div></div>
-        <div class="wf-body dk w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item active">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-              <div><div class="w-page-title">Applications</div><div class="w-page-sub">8 total · 2 active</div></div>
-              <div class="w-filters" style="margin-bottom:0">
-                <div class="w-filter active">Board</div>
-                <div class="w-filter">List</div>
-              </div>
-            </div>
-            <div class="w-tracker">
-              <div class="w-tracker-col">
-                <div class="w-tracker-head" style="border-color:var(--worange)">Draft <span class="w-tracker-count">1</span></div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Infrastructure Engineer</div>
-                  <div class="w-tracker-sub">N26 · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-orange" style="font-size:9px">Draft</span>
-                    <span style="font-size:9px;color:var(--wtext4)">2h ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="w-tracker-col">
-                <div class="w-tracker-head" style="border-color:var(--waccent)">Submitted <span class="w-tracker-count">3</span></div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Senior Backend Engineer</div>
-                  <div class="w-tracker-sub">Stripe · Remote EU</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-accent" style="font-size:9px">Submitted</span>
-                    <span style="font-size:9px;color:var(--wtext4)">1d ago</span>
-                  </div>
-                </div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Staff Platform Engineer</div>
-                  <div class="w-tracker-sub">Datadog · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-accent" style="font-size:9px">Submitted</span>
-                    <span style="font-size:9px;color:var(--wtext4)">3d ago</span>
-                  </div>
-                </div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Backend Engineer</div>
-                  <div class="w-tracker-sub">Vercel · Remote</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-accent" style="font-size:9px">Submitted</span>
-                    <span style="font-size:9px;color:var(--wtext4)">5d ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="w-tracker-col">
-                <div class="w-tracker-head" style="border-color:var(--wblue)">Interviewing <span class="w-tracker-count">2</span></div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Senior SWE</div>
-                  <div class="w-tracker-sub">Spotify · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-blue" style="font-size:9px">Phone Screen</span>
-                    <span style="font-size:9px;color:var(--wtext4)">1w ago</span>
-                  </div>
-                </div>
-                <div class="w-tracker-card">
-                  <div class="w-tracker-title">Platform Lead</div>
-                  <div class="w-tracker-sub">SoundCloud · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-blue" style="font-size:9px">On-site</span>
-                    <span style="font-size:9px;color:var(--wtext4)">2w ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="w-tracker-col">
-                <div class="w-tracker-head" style="border-color:var(--wgreen)">Offer <span class="w-tracker-count">1</span></div>
-                <div class="w-tracker-card" style="border-color:var(--wgreen);border-width:1.5px">
-                  <div class="w-tracker-title">Senior Backend</div>
-                  <div class="w-tracker-sub">Zalando · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-green" style="font-size:9px">Offer!</span>
-                    <span style="font-size:9px;color:var(--wtext4)">3d ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="w-tracker-col">
-                <div class="w-tracker-head" style="border-color:var(--wred)">Rejected <span class="w-tracker-count">1</span></div>
-                <div class="w-tracker-card" style="opacity:0.6">
-                  <div class="w-tracker-title">DevOps Engineer</div>
-                  <div class="w-tracker-sub">Delivery Hero · Berlin</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                    <span class="w-tag w-tag-red" style="font-size:9px">Rejected</span>
-                    <span style="font-size:9px;color:var(--wtext4)">1w ago</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
+
+
+<!-- ═══ PART 6: MANAGEMENT & SETTINGS ═══ -->
+
+
 <section class="section" id="resumes">
-  <div class="section-step">STEP 16 OF 22</div>
+  <div class="section-step">STEP 19 OF 22</div>
   <div class="section-title">Resume Manager</div>
   <div class="section-desc">Upload, label, and manage resumes. Set a primary resume for auto-selection. Shows extracted skills and usage count per resume.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -2906,79 +2722,15 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/resumes</div></div>
-        <div class="wf-body dk w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item active">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-              <div><div class="w-page-title">Resumes</div><div class="w-page-sub">Manage your uploaded resumes</div></div>
-              <div class="w-btn w-btn-primary w-btn-sm">+ Upload Resume</div>
-            </div>
-            <!-- Primary resume -->
-            <div class="w-card-box" style="border-color:var(--waccent)">
-              <div style="display:flex;align-items:center;gap:14px">
-                <div class="w-file-icon" style="width:44px;height:44px;font-size:20px">📄</div>
-                <div style="flex:1">
-                  <div style="display:flex;align-items:center;gap:6px">
-                    <div style="font-size:14px;font-weight:600;color:var(--wtext)">Resume_2026.pdf</div>
-                    <span class="w-tag w-tag-accent" style="font-size:9px">PRIMARY</span>
-                  </div>
-                  <div style="font-size:11px;color:var(--wtext3);margin-top:2px">324 KB · Uploaded Feb 18, 2026 · Used in 6 applications</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
-                    <span class="w-tag w-tag-muted" style="font-size:9px">Go</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">PostgreSQL</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">React</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">TypeScript</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">Docker</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">+3 more</span>
-                  </div>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:4px">
-                  <div class="w-btn w-btn-outline w-btn-sm">⬇ Download</div>
-                  <div class="w-btn w-btn-ghost w-btn-sm" style="font-size:10px;color:var(--wtext4)">Replace</div>
-                </div>
-              </div>
-            </div>
-            <!-- Secondary resume -->
-            <div class="w-card-box">
-              <div style="display:flex;align-items:center;gap:14px">
-                <div class="w-file-icon" style="width:44px;height:44px;font-size:20px">📄</div>
-                <div style="flex:1">
-                  <div style="font-size:14px;font-weight:600;color:var(--wtext)">Resume_Frontend_2025.pdf</div>
-                  <div style="font-size:11px;color:var(--wtext3);margin-top:2px">298 KB · Uploaded Jan 5, 2026 · Used in 2 applications</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
-                    <span class="w-tag w-tag-muted" style="font-size:9px">React</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">Next.js</span>
-                    <span class="w-tag w-tag-muted" style="font-size:9px">TypeScript</span>
-                  </div>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:4px">
-                  <div class="w-btn w-btn-outline w-btn-sm">Set Primary</div>
-                  <div class="w-btn w-btn-ghost w-btn-sm" style="font-size:10px;color:var(--wred)">Delete</div>
-                </div>
-              </div>
-            </div>
-            <div style="font-size:11px;color:var(--wtext4);margin-top:12px">Tip: The primary resume is auto-selected when starting new applications. You can change it per application.</div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
-
-<!-- ═══ PART 5: PROFILE, SETTINGS & SUPPLEMENTARY ═══ -->
-
-
 <section class="section" id="profile">
-  <div class="section-step">STEP 17 OF 18</div>
+  <div class="section-step">STEP 20 OF 22</div>
   <div class="section-title">Profile Editing</div>
   <div class="section-desc">Change skills, roles, preferences after onboarding. Updates trigger match recomputation.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -3017,53 +2769,15 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/profile</div></div>
-        <div class="wf-body dk w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item active">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-              <div class="w-page-title">Profile</div>
-              <div class="w-btn w-btn-primary w-btn-sm">Save Changes</div>
-            </div>
-            <div class="w-group"><label class="w-label">Name</label><input class="w-input" value="Ahmed Tamjid" readonly></div>
-            <div class="w-group"><label class="w-label">Region</label><input class="w-input" value="Berlin, Germany" readonly></div>
-            <div class="w-group"><label class="w-label">Experience level</label>
-              <div class="w-chips"><div class="w-chip">Junior</div><div class="w-chip">Mid</div><div class="w-chip selected">Senior</div><div class="w-chip">Staff</div><div class="w-chip">Principal</div></div>
-            </div>
-            <div class="w-group"><label class="w-label">Target roles</label>
-              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
-                <span class="w-tag w-tag-accent">Software Engineer ✕</span>
-                <span class="w-tag w-tag-accent">Backend Engineer ✕</span>
-                <span class="w-tag w-tag-accent">Platform Engineer ✕</span>
-              </div>
-              <input class="w-input" placeholder="Add a role..." readonly style="font-size:12px">
-            </div>
-            <div class="w-group"><label class="w-label">Skills</label>
-              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
-                <span class="w-tag w-tag-accent">Go ✕</span><span class="w-tag w-tag-accent">PostgreSQL ✕</span><span class="w-tag w-tag-accent">React ✕</span><span class="w-tag w-tag-accent">TypeScript ✕</span><span class="w-tag w-tag-accent">Docker ✕</span><span class="w-tag w-tag-accent">REST APIs ✕</span>
-              </div>
-              <input class="w-input" placeholder="Add a skill..." readonly style="font-size:12px">
-            </div>
-            <div class="w-group"><label class="w-label">Remote preference</label>
-              <div class="w-chips"><div class="w-chip selected">Remote only</div><div class="w-chip">Hybrid</div><div class="w-chip">On-site</div><div class="w-chip">Any</div></div>
-            </div>
-            <div style="font-size:11px;color:var(--wtext4);margin-top:12px">Saving changes will recompute your job matches</div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
 <section class="section" id="settings">
-  <div class="section-step">STEP 18 OF 22</div>
+  <div class="section-step">STEP 21 OF 22</div>
   <div class="section-title">Settings</div>
   <div class="section-desc">Notification preferences, account management, connected OAuth providers, data export (GDPR), and account deletion.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -3082,55 +2796,7 @@ Ahmed Tamjid</div>
             <!-- Account -->
             <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:12px">Account</div>
             <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:4px 16px;margin-bottom:24px">
-              <div class="w-setting"><div><div class="w-setting-label">Email</div><div class="w-setting-desc">ahmed@tamjid.dev</div></div><div class="w-btn w-btn-outline w-btn-sm">Change</div></div>
-              <div class="w-setting"><div><div class="w-setting-label">Connected accounts</div><div class="w-setting-desc">Google · GitHub</div></div><div class="w-btn w-btn-outline w-btn-sm">Manage</div></div>
-              <div class="w-setting"><div><div class="w-setting-label">Export data</div><div class="w-setting-desc">Download all your data (GDPR)</div></div><div class="w-btn w-btn-outline w-btn-sm">Export</div></div>
-            </div>
-            <!-- Plan -->
-            <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:12px">Plan</div>
-            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:16px;margin-bottom:24px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--wtext)">Free Plan</div>
-                  <div style="font-size:11px;color:var(--wtext3)">2 applications per day</div>
-                </div>
-                <span class="w-tag w-tag-muted">Current plan</span>
-              </div>
-            </div>
-            <!-- Danger Zone -->
-            <div style="font-size:14px;font-weight:600;color:var(--wred);margin-bottom:12px">Danger Zone</div>
-            <div style="background:var(--wred-bg);border:1px solid var(--wred);border-radius:10px;padding:16px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--wtext)">Delete account</div>
-                  <div style="font-size:11px;color:var(--wtext3)">Permanently delete your account and all data</div>
-                </div>
-                <div class="w-btn w-btn-danger w-btn-sm">Delete Account</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/settings</div></div>
-        <div class="wf-body dk w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item active">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div class="w-page-title" style="margin-bottom:20px">Settings</div>
-            <!-- Notifications -->
-            <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:12px">Notifications</div>
-            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:4px 16px;margin-bottom:24px">
-              <div class="w-setting"><div><div class="w-setting-label">Daily digest email</div><div class="w-setting-desc">Summary of new matches and application updates</div></div><div class="w-toggle on"></div></div>
-              <div class="w-setting"><div><div class="w-setting-label">New high-match alerts</div><div class="w-setting-desc">Email when a job scores ≥ 85% match</div></div><div class="w-toggle on"></div></div>
-              <div class="w-setting"><div><div class="w-setting-label">Weekly recap</div><div class="w-setting-desc">Application stats and market insights</div></div><div class="w-toggle off"></div></div>
-            </div>
-            <!-- Account -->
-            <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:12px">Account</div>
-            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:4px 16px;margin-bottom:24px">
-              <div class="w-setting"><div><div class="w-setting-label">Email</div><div class="w-setting-desc">ahmed@tamjid.dev</div></div><div class="w-btn w-btn-outline w-btn-sm">Change</div></div>
+              <div class="w-setting"><div><div class="w-setting-label">Email</div><div class="w-setting-desc"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="cbaaa3a6aeaf8bbfaaa6a1a2afe5afaebd">[email&#160;protected]</a></div></div><div class="w-btn w-btn-outline w-btn-sm">Change</div></div>
               <div class="w-setting"><div><div class="w-setting-label">Connected accounts</div><div class="w-setting-desc">Google · GitHub</div></div><div class="w-btn w-btn-outline w-btn-sm">Manage</div></div>
               <div class="w-setting"><div><div class="w-setting-label">Export data</div><div class="w-setting-desc">Download all your data (GDPR)</div></div><div class="w-btn w-btn-outline w-btn-sm">Export</div></div>
             </div>
@@ -3168,7 +2834,7 @@ Ahmed Tamjid</div>
   <div class="section-title">Delete Account Confirmation</div>
   <div class="section-desc">Destructive action with clear consequences. Requires typing to confirm.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -3199,82 +2865,25 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/settings</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card" style="max-width:440px">
-            <div style="text-align:center;margin-bottom:20px">
-              <div style="width:48px;height:48px;border-radius:50%;background:var(--wred-bg);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 12px">⚠️</div>
-              <div style="font-size:18px;font-weight:700;color:var(--wred);margin-bottom:4px">Delete your account?</div>
-              <div style="font-size:13px;color:var(--wtext2);line-height:1.6">This action is permanent and cannot be undone.</div>
-            </div>
-            <div style="background:var(--wred-bg);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:var(--wred);line-height:1.7">
-              <strong>This will permanently delete:</strong><br>
-              • Your profile, preferences, and skills<br>
-              • All uploaded resumes<br>
-              • All applications, cover letters, and form answers<br>
-              • Your complete application history
-            </div>
-            <div class="w-group">
-              <label class="w-label">Type <strong style="color:var(--wred)">DELETE</strong> to confirm</label>
-              <input class="w-input" placeholder="Type DELETE..." readonly style="border-color:var(--wred)">
-            </div>
-            <div style="display:flex;gap:10px">
-              <div class="w-btn w-btn-secondary" style="flex:1;justify-content:center">Cancel</div>
-              <div class="w-btn w-btn-danger" style="flex:1;justify-content:center;opacity:0.5">Delete Account</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
+
+
+
+<!-- ═══ PART 7: SUPPLEMENTARY STATES ═══ -->
+
 
 <section class="section" id="rate-limit">
   <div class="section-step">SUPPLEMENTARY</div>
   <div class="section-title">Daily Limit Reached</div>
   <div class="section-desc">What users see when they've used both daily applications. Clear messaging, no dead end — they can still browse and draft.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
         <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs/job_xyz</div></div>
         <div class="wf-body lt w-app">
-          <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
-          <div class="w-main">
-            <div style="margin-bottom:16px">
-              <div class="w-btn w-btn-ghost w-btn-sm" style="padding-left:0;margin-bottom:8px">← Back to Jobs</div>
-              <div class="w-page-title">Backend Engineer</div>
-              <div class="w-page-sub">Vercel · Remote · Full-time</div>
-            </div>
-            <div style="background:var(--worange-bg);border:1px solid var(--worange);border-radius:10px;padding:20px;text-align:center;margin-bottom:20px">
-              <div style="font-size:28px;margin-bottom:8px">⏳</div>
-              <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Daily limit reached</div>
-              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You've used both of your free daily applications.<br>Your limit resets in <strong style="color:var(--wtext)">14 hours 23 minutes</strong>.</div>
-              <div style="display:flex;gap:8px;justify-content:center">
-                <div class="w-btn w-btn-primary w-btn-sm">🔖 Save for Later</div>
-                <div class="w-btn w-btn-outline w-btn-sm">Browse Other Jobs</div>
-              </div>
-            </div>
-            <div style="font-size:12px;color:var(--wtext3);line-height:1.7">
-              <strong style="color:var(--wtext)">While you wait, you can:</strong><br>
-              • Browse and save jobs for tomorrow<br>
-              • Edit your profile to improve match scores<br>
-              • Review and update existing draft applications<br>
-              • Update your resume
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs/job_xyz</div></div>
-        <div class="wf-body dk w-app">
           <div class="w-sidebar"><div class="w-sidebar-logo">⚡ Apply</div><div class="w-sidebar-item">🏠 Dashboard</div><div class="w-sidebar-item active">💼 Jobs</div><div class="w-sidebar-item">📝 Applications</div><div class="w-sidebar-item">📄 Resumes</div><div class="w-sidebar-item">👤 Profile</div><div class="w-sidebar-item">⚙️ Settings</div></div>
           <div class="w-main">
             <div style="margin-bottom:16px">
@@ -3310,7 +2919,7 @@ Ahmed Tamjid</div>
   <div class="section-title">Daily Digest Email</div>
   <div class="section-desc">What the notification email looks like. Sent daily at 8am UTC via Resend.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light Email</div>
       <div class="wf-light">
@@ -3362,43 +2971,64 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="section" id="toasts">
+  <div class="section-step">SUPPLEMENTARY</div>
+  <div class="section-title">Toast Notifications</div>
+  <div class="section-desc">Transient confirmations for user actions. Auto-dismiss after 4s with optional undo. Positioned bottom-right on desktop, bottom-center on mobile.</div>
+
+  <div class="wireframe-single">
     <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark Email</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">mail — Your Daily Job Digest</div></div>
-        <div class="wf-body dk" style="padding:24px;min-height:420px">
-          <div class="w-email">
-            <div class="w-email-header">
-              <div style="font-family:var(--mono);font-weight:700;font-size:18px;margin-bottom:4px">⚡ Apply</div>
-              <div style="font-size:14px;opacity:0.85">Your Daily Job Digest</div>
-              <div style="font-size:11px;opacity:0.6;margin-top:2px">February 22, 2026</div>
+      <div class="wireframe-label"><div class="dot light"></div> Toast Variants</div>
+      <div class="wf-light">
+        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard — toast patterns</div></div>
+        <div class="wf-body lt" style="padding:32px;display:flex;flex-direction:column;gap:12px;justify-content:center;min-height:420px">
+          <!-- Success toast -->
+          <div style="max-width:360px;margin-left:auto;background:var(--wgreen-bg);border:1px solid var(--wgreen);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+            <span style="font-size:16px">✓</span>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600;color:var(--wgreen)">Application submitted</div>
+              <div style="font-size:11px;color:var(--wtext3)">Senior Backend Engineer at Stripe</div>
             </div>
-            <div class="w-email-body">
-              <div style="font-size:14px;margin-bottom:16px">Hi Ahmed, here's what's new today:</div>
-              <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--waccent)">🆕 3 New Matches</div>
-              <div style="margin-bottom:16px">
-                <div style="padding:8px 0;border-bottom:1px solid var(--wborder);font-size:12px;display:flex;justify-content:space-between">
-                  <div><strong>Senior Backend Engineer</strong> · Stripe</div>
-                  <span style="color:var(--wgreen);font-weight:600;font-family:var(--mono)">92%</span>
-                </div>
-                <div style="padding:8px 0;border-bottom:1px solid var(--wborder);font-size:12px;display:flex;justify-content:space-between">
-                  <div><strong>Staff Platform Engineer</strong> · Datadog</div>
-                  <span style="color:var(--wgreen);font-weight:600;font-family:var(--mono)">88%</span>
-                </div>
-                <div style="padding:8px 0;font-size:12px;display:flex;justify-content:space-between">
-                  <div><strong>Senior Go Developer</strong> · Ramp</div>
-                  <span style="color:var(--worange);font-weight:600;font-family:var(--mono)">71%</span>
-                </div>
-              </div>
-              <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--worange)">📝 2 Drafts Pending</div>
-              <div style="font-size:12px;color:var(--wtext3);margin-bottom:16px">2 applications ready for review.</div>
-              <div style="text-align:center;margin-top:20px">
-                <div class="w-btn w-btn-primary" style="padding:12px 32px;font-size:14px">Open Apply →</div>
-              </div>
+            <span style="font-size:10px;color:var(--wtext4);cursor:default">✕</span>
+          </div>
+          <!-- Info toast -->
+          <div style="max-width:360px;margin-left:auto;background:var(--wblue-bg);border:1px solid var(--wblue);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+            <span style="font-size:16px">💾</span>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600;color:var(--wblue)">Draft saved</div>
+              <div style="font-size:11px;color:var(--wtext3)">Auto-saved 2 seconds ago</div>
             </div>
-            <div class="w-email-footer">
-              <span style="color:var(--waccent)">Unsubscribe</span> · <span style="color:var(--waccent)">Manage preferences</span>
+            <span style="font-size:10px;color:var(--wtext4);cursor:default">✕</span>
+          </div>
+          <!-- Warning toast -->
+          <div style="max-width:360px;margin-left:auto;background:var(--worange-bg);border:1px solid var(--worange);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+            <span style="font-size:16px">⚠</span>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600;color:var(--worange)">1 application remaining today</div>
+              <div style="font-size:11px;color:var(--wtext3)">Limit resets at midnight UTC</div>
             </div>
+            <span style="font-size:10px;color:var(--wtext4);cursor:default">✕</span>
+          </div>
+          <!-- Undo toast -->
+          <div style="max-width:360px;margin-left:auto;background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+            <span style="font-size:16px">🗑</span>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600;color:var(--wtext)">Job removed from saved</div>
+            </div>
+            <span style="font-size:11px;font-weight:600;color:var(--waccent);cursor:default">Undo</span>
+            <span style="font-size:10px;color:var(--wtext4);cursor:default">✕</span>
+          </div>
+          <!-- Error toast -->
+          <div style="max-width:360px;margin-left:auto;background:var(--wred-bg);border:1px solid var(--wred);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+            <span style="font-size:16px">✕</span>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600;color:var(--wred)">Submission failed</div>
+              <div style="font-size:11px;color:var(--wtext3)">Please try again. <span style="color:var(--waccent)">Retry</span></div>
+            </div>
+            <span style="font-size:10px;color:var(--wtext4);cursor:default">✕</span>
           </div>
         </div>
       </div>
@@ -3411,7 +3041,7 @@ Ahmed Tamjid</div>
   <div class="section-title">404 / Error Page</div>
   <div class="section-desc">Friendly error page that guides users back to useful actions.</div>
 
-  <div class="wireframe-pair">
+  <div class="wireframe-single">
     <div>
       <div class="wireframe-label"><div class="dot light"></div> Light</div>
       <div class="wf-light">
@@ -3430,29 +3060,11 @@ Ahmed Tamjid</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="wireframe-label"><div class="dot dark"></div> Dark</div>
-      <div class="wf-dark">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/jobs/deleted_job</div></div>
-        <div class="wf-body dk w-center">
-          <div class="w-card" style="text-align:center">
-            <div class="w-error-icon">🔍</div>
-            <div style="font-size:48px;font-weight:700;color:var(--wbg3);font-family:var(--mono);margin-bottom:4px">404</div>
-            <div style="font-size:18px;font-weight:700;color:var(--wtext);margin-bottom:6px">Page not found</div>
-            <div style="font-size:13px;color:var(--wtext3);margin-bottom:24px;line-height:1.6">This page doesn't exist or the job may have been removed.</div>
-            <div style="display:flex;gap:10px;justify-content:center">
-              <div class="w-btn w-btn-primary">Go to Dashboard</div>
-              <div class="w-btn w-btn-outline">Browse Jobs</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
 <footer style="text-align:center;padding:40px;color:var(--text-dim);font-size:12px;font-family:var(--mono);border-top:1px solid var(--border)">
-  Apply · Complete Blueprints · 22 screens × 2 themes · February 2026
+  Apply — Complete Blueprints v4 · 29 sections · Light Theme · Correctly Ordered · UX Gaps Integrated
 </footer>
 
 </body>
