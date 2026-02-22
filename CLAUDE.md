@@ -73,11 +73,11 @@ Types: `feat` · `fix` · `refactor` · `docs` · `chore`
 
 All tasks, features, spikes, and tickets are tracked in **GitHub Projects**.
 
-- **Project**: [Ahmed N Ahmed (#2)](https://github.com/users/chisty/projects/2)
+- **Project**: [apply (#1)](https://github.com/users/DeshErBojhaa/projects/1)
 - **Repo**: `DeshErBojhaa/apply`
-- **Create issues**: `gh issue create -R DeshErBojhaa/apply --title "..." --body "..." --project "Ahmed N Ahmed"`
-- **Add existing issue**: `gh project item-add 2 --owner chisty --url <issue-url>`
-- **List items**: `gh project item-list 2 --owner chisty`
+- **Create issues**: `gh issue create -R DeshErBojhaa/apply --title "..." --body "..." --project "apply"`
+- **Add existing issue**: `gh project item-add 1 --owner DeshErBojhaa --url <issue-url>`
+- **List items**: `gh project item-list 1 --owner DeshErBojhaa`
 
 Use this project for everything: discovery spikes, ADRs, design tasks, implementation work, bugs.
 
@@ -110,36 +110,36 @@ The current POC has two binaries (`cmd/api` HTTP server, `cmd/worker` ingestion)
 
 ## Docs Structure
 
-**Flow:** `discovery/` → `decisions/` → `design/` → `plans/` → GitHub Issues
+**Flow:** `01-discovery/` → `02-decisions/` → `03-design/` → `04-plans/` → GitHub Issues
 
 ```
 docs/
-├── README.md                   # Master TOC
-├── discovery/                  # What are we building?
-│   ├── scope.md                # Product scope, features in/out, user journeys
-│   ├── tech-eval.md            # Stack choices, mono vs multi-repo
-│   ├── poc-review.md           # POC evaluation: keep, rethink, drop
-│   └── spikes/                 # Targeted explorations → feed into ADRs
-│       └── README.md           # Spike index with status
-├── decisions/                  # ADRs — answers from spikes
+├── README.md                       # Master TOC
+├── 01-discovery/                   # What are we building?
+│   ├── scope.md                    # Product scope, features in/out, user journeys
+│   ├── tech-eval.md                # Stack choices, mono vs multi-repo
+│   ├── poc-review.md               # POC evaluation: keep, rethink, drop
+│   └── spikes/                     # Targeted explorations → feed into ADRs
+│       └── README.md               # Spike index with status
+├── 02-decisions/                   # ADRs — answers from spikes
 │   └── 000-template.md
-├── design/                     # Architecture blueprints
-│   ├── overview.md             # System-level: how pieces connect
+├── 03-design/                      # Architecture blueprints
+│   ├── overview.md                 # System-level: how pieces connect
 │   ├── backend/
-│   │   ├── architecture.md     # Service boundaries, layers, patterns
-│   │   ├── data-model.md       # Schema, entities, relationships
-│   │   └── api.md              # Endpoints, contracts, auth flow
+│   │   ├── architecture.md         # Service boundaries, layers, patterns
+│   │   ├── data-model.md           # Schema, entities, relationships
+│   │   └── api.md                  # Endpoints, contracts, auth flow
 │   └── frontend/
-│       ├── architecture.md     # App structure, state, routing
-│       └── extension.md        # Browser extension, ATS detection
-├── plans/                      # Phased delivery → GitHub Projects
+│       ├── architecture.md         # App structure, state, routing
+│       └── extension.md            # Browser extension, ATS detection
+├── 04-plans/                       # Phased delivery → GitHub Projects
 │   └── phases.md
-└── api/                        # OpenAPI specs / formal contracts
+└── 05-api/                         # OpenAPI specs / formal contracts
 ```
 
 ### Conventions
-- **ADRs**: `decisions/NNN-short-title.md`, status: `proposed` → `accepted` → `superseded`
-- **Spikes**: `discovery/spikes/NNN-title.md`, status: `exploring` → `concluded` → `parked`
+- **ADRs**: `02-decisions/NNN-short-title.md`, status: `proposed` → `accepted` → `superseded`
+- **Spikes**: `01-discovery/spikes/NNN-title.md`, status: `exploring` → `concluded` → `parked`
 - **Design docs**: problem statement first, Mermaid diagrams, open questions at bottom, status: `draft` → `review` → `final`
 - **Each directory has a README.md** with anchor links to its contents
 

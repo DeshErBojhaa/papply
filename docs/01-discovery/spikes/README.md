@@ -1,6 +1,6 @@
 # Spikes
 
-Targeted explorations to answer specific technical questions. Each spike concludes with a recommendation that feeds into an [ADR](../../decisions/).
+Targeted explorations to answer specific technical questions. Each spike concludes with a recommendation that feeds into an [ADR](../../02-decisions/).
 
 ## Index
 
