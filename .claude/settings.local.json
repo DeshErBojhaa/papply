@@ -23,7 +23,14 @@
       "Bash(gh project:*)",
       "Bash(gh auth:*)",
       "Bash(gh pr:*)",
-      "Bash(gh api:*)"
+      "Bash(gh api:*)",
+      "Bash(go get:*)",
+      "Bash(make build:*)",
+      "Bash(git add:*)",
+      "Bash(git checkout:*)",
+      "Bash(git rebase:*)",
+      "Bash(git stash:*)",
+      "Bash(git push:*)"
     ]
   }
 }
