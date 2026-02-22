@@ -13,6 +13,9 @@ System architecture and detailed design documents. Written after [discovery](../
 - [Architecture](./backend/architecture.md) — Service boundaries, layers, patterns
 - [Data Model](./backend/data-model.md) — Schema, entities, relationships
 - [API](./backend/api.md) — Endpoints, contracts, auth flow
+- [Ingestion](./backend/ingestion.md) — Job ingestion pipeline, ATS connectors, enrichment
+- [Matching](./backend/matching.md) — 7-signal scoring engine, weights, caching
+- [AI Integration](./backend/ai-integration.md) — Multi-provider LLM layer, task routing, prompts
 
 ## Frontend
 
