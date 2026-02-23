@@ -51,24 +51,25 @@ sequenceDiagram
     participant R as Resend (Email)
     participant G as Go Backend
 
-    U->>N: 1. Enter email on sign-in page
-    N->>R: 2. Send magic link email via Resend
-    R-->>U: 3. Email arrives with magic link
-    U->>N: 4. Click magic link
-    N->>N: 5. Verify token, create session + JWT
-    N-->>U: 6. Redirect to dashboard, session cookie set
+    rect rgb(240, 245, 255)
+        Note over U,R: Sign-in (one-time)
+        U->>N: Enter email on sign-in page
+        N->>R: Send magic link via Resend
+        R-->>U: Email with magic link
+        U->>N: Click magic link
+        N->>N: Verify token, create session + JWT
+        N-->>U: Redirect to dashboard (session cookie set)
+    end
 
-    Note over U,G: Subsequent API calls
-
-    U->>N: 7. Frontend reads JWT from NextAuth session
-    U->>G: 8. API request with Authorization: Bearer <jwt>
-    G->>G: 9. Validate JWT signature (HS256 shared secret)
-    G->>G: 10. Check token expiry
-    G->>G: 11. Extract user_id from sub claim
-    G->>G: 12. Lookup user in DB; if not found, JIT create user row
-    G->>G: 13. Check onboarded flag; if false, restrict to onboarding endpoints
-    G->>G: 14. Inject user_id into request context
-    G-->>U: 15. Return API response
+    rect rgb(240, 255, 240)
+        Note over U,G: Authenticated API call (every request)
+        U->>N: getSession() — read JWT
+        U->>G: GET/POST /v1/... with Bearer token
+        activate G
+        Note right of G: Auth middleware:<br/>1. Validate JWT (HS256)<br/>2. Check expiry<br/>3. Extract user_id from sub<br/>4. Lookup/JIT-create user<br/>5. Enforce onboarding gate<br/>6. Inject user_id into ctx
+        G-->>U: JSON response
+        deactivate G
+    end
 ```
 
 ### 2.2 JWT Structure
