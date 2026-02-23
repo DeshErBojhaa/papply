@@ -36,7 +36,7 @@
 All product and technical decisions made during discovery, for quick reference.
 
 | Decision | Choice |
-|----------|--------|
+| ---------- | -------- |
 | Target audience | Small community (50–200 users) |
 | MVP scope | Web app only; browser extension in v1.1 |
 | Timeline | No hard deadline, quality over speed |
@@ -47,7 +47,7 @@ All product and technical decisions made during discovery, for quick reference.
 | GDPR | Light touch: encrypt PII, support data deletion |
 | Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
-| Monetization | Deferred — everyone gets free tier (2 apps/day) in v1 |
+| Monetization | Credit system: users buy credits and spend 1 per application. New users get 5 credits on signup. |
 | User-submitted URLs | Design interface now, implement in v1.1 |
 | Notifications | Email only (new matches + daily digest) |
 | Matching explainability | Show relevance score + match reasons |
@@ -62,7 +62,7 @@ All product and technical decisions made during discovery, for quick reference.
 
 ## 2. System Overview
 
-```
+```md
 ┌─────────────────────────────────────────────────────────────────────┐
 │                           USERS                                     │
 │                     (Browser / Mobile)                               │
@@ -156,7 +156,7 @@ These principles guide every design decision:
 
 Monorepo with clear separation between Go backend and Next.js frontend.
 
-```
+```md
 apply/
 ├── backend/                          # Go backend (API + workers)
 │   ├── cmd/
@@ -405,7 +405,7 @@ func main() {
 Ordered from outermost to innermost:
 
 | Order | Middleware | Purpose |
-|-------|-----------|---------|
+| ----- | ---------- | ------- |
 | 1 | Recovery | Catch panics, return 500, log stack trace |
 | 2 | Request ID | Generate unique ID, add to context + response header |
 | 3 | Logger | Structured JSON logging (method, path, status, duration) |
@@ -431,7 +431,7 @@ var (
     ErrValidation    = &AppError{Code: "validation", Status: 400}
     ErrForbidden     = &AppError{Code: "forbidden", Status: 403}
     ErrConflict      = &AppError{Code: "conflict", Status: 409}
-    ErrLimitExceeded = &AppError{Code: "limit_exceeded", Status: 429}
+    ErrInsufficientCredits = &AppError{Code: "insufficient_credits", Status: 402}
     ErrUnavailable   = &AppError{Code: "unavailable", Status: 503}
 )
 ```
@@ -443,11 +443,10 @@ Unlike the POC, services own business logic:
 ```go
 // internal/domain/application/service.go
 func (s *Service) StartApplication(ctx context.Context, userID, jobID string) (*Application, error) {
-    // 1. Check daily limit
-    count, _ := s.store.CountTodaySubmissions(ctx, userID)
-    limit := s.store.GetUserPlanLimit(ctx, userID)
-    if count >= limit {
-        return nil, errs.ErrLimitExceeded.Wrap("daily application limit reached")
+    // 1. Check credit balance
+    creditBalance, _ := s.store.GetUserCreditBalance(ctx, userID)
+    if creditBalance < 1 {
+        return nil, errs.ErrInsufficientCredits.Wrap("not enough credits to start application")
     }
 
     // 2. Check duplicate
@@ -491,7 +490,7 @@ func (s *Service) StartApplication(ctx context.Context, userID, jobID string) (*
 
 Enforce valid status transitions:
 
-```
+```md
                     ┌──────────┐
                     │  draft   │
                     └────┬─────┘
@@ -538,7 +537,7 @@ var validTransitions = map[Status][]Status{
 ### 6.1 Tech Stack
 
 | Layer | Choice | Rationale |
-|-------|--------|-----------|
+| ----- | ------ | --------- |
 | Framework | Next.js 14+ (App Router) | SSR for SEO on public pages, client components for interactive UI |
 | UI components | shadcn/ui | Copy-paste components, fully customizable, Tailwind-native |
 | Styling | Tailwind CSS | Consistent with shadcn/ui, utility-first |
@@ -549,7 +548,7 @@ var validTransitions = map[Status][]Status{
 
 ### 6.2 Page Map
 
-```
+```md
 /                           → Landing page (unauthenticated) or redirect to /dashboard
 /auth/signin                → Email input for magic link + OAuth buttons
 /auth/verify                → "Check your email" page
@@ -567,7 +566,8 @@ var validTransitions = map[Status][]Status{
 ### 6.3 Key UI Flows
 
 **Job Feed → Apply Flow:**
-```
+
+```md
 Job Feed (list with scores)
   → Click job card
   → Job Detail page
@@ -587,7 +587,8 @@ Job Feed (list with scores)
 ```
 
 **Onboarding Flow (first login):**
-```
+
+```md
 Step 1: Welcome + basic info (name, region)
 Step 2: Role preferences (multi-select from common titles + freeform)
 Step 3: Skills inventory (tag input with suggestions)
@@ -654,7 +655,7 @@ CREATE TABLE users (
     id            TEXT PRIMARY KEY,              -- ULID or nanoid
     email         TEXT NOT NULL UNIQUE,
     name          TEXT NOT NULL DEFAULT '',
-    plan_tier     TEXT NOT NULL DEFAULT 'free',  -- 'free' | 'paid'
+    credit_balance INTEGER NOT NULL DEFAULT 5,  -- starting credits on signup
     region        TEXT NOT NULL DEFAULT '',
     preferred_roles JSONB NOT NULL DEFAULT '[]', -- ["Senior Software Engineer", "Staff Engineer"]
     skills        JSONB NOT NULL DEFAULT '[]',   -- ["Go", "PostgreSQL", "React"]
@@ -780,7 +781,7 @@ CREATE INDEX idx_audit_log_action ON audit_log(action, created_at DESC);
 ### 7.3 Key Schema Improvements Over POC
 
 | Change | Rationale |
-|--------|-----------|
+| ------ | --------- |
 | `UNIQUE(user_id, job_id)` on applications | Prevent duplicate applications to same job |
 | `match_scores` table | Precomputed scores for fast feed rendering; recomputed on ingest |
 | `audit_log` table (system-wide) | Separate from application_events; covers source fetches, user actions, compliance |
@@ -801,17 +802,20 @@ CREATE INDEX idx_audit_log_action ON audit_log(action, created_at DESC);
 All endpoints prefixed with `/v1/`. Authentication required unless marked public.
 
 #### Health (public)
-```
+
+```md
 GET   /healthz                          → { "ok": true, "version": "..." }
 ```
 
 #### Auth (public)
-```
+
+```md
 POST  /v1/auth/session                  → Exchange NextAuth session for API token
 ```
 
 #### Users
-```
+
+```md
 GET   /v1/users/me                      → Current user profile
 PUT   /v1/users/me                      → Update profile (preferences, skills, etc.)
 DELETE /v1/users/me                     → Delete account + all data (GDPR)
@@ -821,7 +825,8 @@ POST  /v1/users/me/export              → Request data export (GDPR)
 ```
 
 #### Resumes
-```
+
+```md
 GET   /v1/resumes                       → List my resumes
 POST  /v1/resumes                       → Upload resume (multipart/form-data)
 GET   /v1/resumes/{id}                  → Get resume metadata
@@ -831,7 +836,8 @@ GET   /v1/resumes/{id}/download         → Download resume file (signed R2 URL)
 ```
 
 #### Jobs
-```
+
+```md
 GET   /v1/jobs                          → Job feed (paginated, filtered, sorted by match score)
        ?page=1&per_page=20
        &q=search+text
@@ -844,7 +850,8 @@ GET   /v1/jobs/{id}/match               → Match score + reasons for current us
 ```
 
 #### Applications
-```
+
+```md
 GET   /v1/applications                  → List my applications (?status=draft&page=1)
 POST  /v1/applications                  → Start application (creates draft, triggers AI generation)
        body: { "job_id": "..." }
@@ -858,14 +865,16 @@ GET   /v1/applications/{id}/events      → Event history for this application
 ```
 
 #### AI Generation
-```
+
+```md
 POST  /v1/applications/{id}/generate-cover-letter  → Regenerate cover letter
 POST  /v1/applications/{id}/generate-form-answers   → Generate/regenerate form answers
 POST  /v1/jobs/{id}/insights                        → Get AI-extracted job insights
 ```
 
 #### Notifications
-```
+
+```md
 GET   /v1/notifications/preferences     → Get notification preferences
 PUT   /v1/notifications/preferences     → Update preferences
 ```
@@ -909,7 +918,7 @@ GET /v1/jobs?per_page=20&cursor=eyJzY29yZSI6MC44NSw...
 
 ### 9.1 Flow
 
-```
+```md
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
 │   Browser    │     │   Next.js    │     │  Go Backend  │
 │              │     │  (NextAuth)  │     │              │
@@ -978,7 +987,7 @@ func (s *Service) ExtractRequiredPhrases(ctx context.Context, jobDescription str
 Default routing by task (configurable):
 
 | Task | Default Provider | Rationale |
-|------|-----------------|-----------|
+| ---- | --------------- | ---------- |
 | Cover letter generation | Claude (Sonnet) | Strong at nuanced, professional writing |
 | Form answer generation | Claude (Haiku) | Fast, cost-effective for shorter answers |
 | Job insight extraction | GPT-4o-mini | Good at structured extraction, cheap |
@@ -991,7 +1000,7 @@ Users can override the provider in settings (future). System falls back to the o
 
 Stored as Go `embed.FS` templates:
 
-```
+```md
 // prompts/cover_letter.tmpl
 You are a professional career advisor helping write a cover letter.
 
@@ -1033,24 +1042,24 @@ Output only the cover letter text. No subject line, no placeholder brackets.
 
 ### 11.1 Architecture (Improved from POC)
 
-```
+```md
 ┌────────────────────────────────────────────────────────────────┐
-│                    Ingestion Worker                             │
-│                  (runs 4x/day via cron)                         │
+│                    Ingestion Worker                            │
+│                  (runs 4x/day via cron)                        │
 │                                                                │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────────┐ │
-│  │  Compliance   │    │  Worker Pool │    │   Enricher       │ │
-│  │  Gate         │    │  (max 4      │    │                  │ │
-│  │              │    │  concurrent) │    │  1. AI phrase    │ │
-│  │  Allowlist   │───▶│              │───▶│     extraction   │ │
-│  │  check       │    │  Source.     │    │  2. Salary parse │ │
-│  │  before any  │    │  Fetch()     │    │  3. Remote infer │ │
-│  │  HTTP call   │    │  per source  │    │  4. Dedup check  │ │
-│  └──────────────┘    └──────────────┘    └────────┬─────────┘ │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────────┐  │
+│  │  Compliance  │    │  Worker Pool │    │   Enricher       │  │
+│  │  Gate        │    │  (max 4      │    │                  │  │
+│  │              │    │  concurrent) │    │  1. AI phrase    │  │
+│  │  Allowlist   │───▶│              │───▶│     extraction   │  │
+│  │  check       │    │  Source.     │    │  2. Salary parse │  │
+│  │  before any  │    │  Fetch()     │    │  3. Remote infer │  │
+│  │  HTTP call   │    │  per source  │    │  4. Dedup check  │  │
+│  └──────────────┘    └──────────────┘    └────────┬─────────┘  │
 │                                                    │           │
 │                                          ┌─────────▼─────────┐ │
 │                                          │  Upsert to        │ │
-│                                          │  Postgres          │ │
+│                                          │  Postgres         │ │
 │                                          │  (batch, 100/tx)  │ │
 │                                          └─────────┬─────────┘ │
 │                                                    │           │
@@ -1065,7 +1074,7 @@ Output only the cover letter text. No subject line, no placeholder brackets.
 ### 11.2 Improvements Over POC
 
 | Area | POC | Production |
-|------|-----|------------|
+| ---- | --- | ---------- |
 | Concurrency | Unbounded goroutines | Worker pool (max 4 concurrent) |
 | Error handling | First error only | Multi-error aggregation, per-source error tracking |
 | Retry | None | Exponential backoff, 3 retries per source |
@@ -1100,7 +1109,7 @@ type RuleResult struct {
 ### 12.2 Rule Set
 
 | Rule | Weight | Logic | Example Explanation |
-|------|--------|-------|---------------------|
+| ---- | ------ | ----- | ------------------- |
 | **Title match** | 0.25 | Fuzzy match preferred_roles against job title | "✓ Title matches: Senior Software Engineer" |
 | **Skills overlap** | 0.25 | Count matched skills / total required skills | "✓ 4 of 5 required skills match your profile" |
 | **Seniority match** | 0.15 | Exact or adjacent level match | "✓ Seniority level matches" or "⚠ Requires Staff, you're Senior" |
@@ -1111,11 +1120,12 @@ type RuleResult struct {
 
 ### 12.3 Score Computation
 
-```
+```md
 final_score = Σ(rule.weight × rule.score) for all rules
 ```
 
 Score is stored in `match_scores` table and recomputed:
+
 - On new job ingestion (batch: all users × new jobs)
 - On user profile update (batch: updated user × all active jobs)
 - Incrementally, not full recomputation
@@ -1143,13 +1153,13 @@ Score is stored in `match_scores` table and recomputed:
 
 End-to-end flow from "Start Application" to tracking:
 
-```
+```md
 User clicks "Start Application" on job detail page
     │
     ▼
 POST /v1/applications { job_id }
     │
-    ├─ Check daily limit (2/day free tier)
+    ├─ Check credit balance (1 credit per application)
     ├─ Check duplicate (UNIQUE user_id + job_id)
     ├─ Get user profile + primary resume
     ├─ Create application (status: draft)
@@ -1200,7 +1210,7 @@ Chosen for: S3-compatible API, zero egress fees, generous free tier (10GB storag
 
 ### 14.2 Storage Layout
 
-```
+```md
 bucket: apply-files
 ├── resumes/
 │   └── {user_id}/{resume_id}/{filename}
@@ -1225,7 +1235,7 @@ type FileStorage interface {
 
 ### 14.4 Resume Upload Flow
 
-```
+```md
 Frontend (multipart upload)
     │
     ▼
@@ -1253,7 +1263,7 @@ Simple API, generous free tier (3,000 emails/month), supports custom domains.
 ### 15.2 Email Types
 
 | Email | Trigger | Content |
-|-------|---------|---------|
+| ----- | ------- | ------- |
 | **Welcome** | After onboarding complete | Welcome message, quick tips |
 | **New matches** | After ingestion, if user has matches ≥ 0.7 score | Top 5 new matches with scores |
 | **Daily digest** | Daily at 8am UTC | Summary: new matches, pending drafts, status updates |
@@ -1278,6 +1288,7 @@ Templates are embedded Go HTML templates. Digest worker runs daily, queries each
 ### 16.1 Why Fly.io
 
 For a 50-200 user community tool, Fly.io offers the best balance:
+
 - Simple deployment (`fly deploy`)
 - Managed Postgres (with automatic backups)
 - Built-in Redis (Upstash integration)
@@ -1287,11 +1298,11 @@ For a 50-200 user community tool, Fly.io offers the best balance:
 
 ### 16.2 Architecture on Fly.io
 
-```
+```md
 ┌──────────────────────────────────────────────────────┐
-│                    Fly.io (Frankfurt)                 │
+│                    Fly.io (Frankfurt)                │
 │                                                      │
-│  ┌─────────────────────┐  ┌───────────────────────┐ │
+│  ┌──────────────────────┐  ┌───────────────────────┐ │
 │  │  Go Backend          │  │  Next.js Frontend     │ │
 │  │  (1 machine,         │  │  (1 machine,          │ │
 │  │   512MB, shared CPU) │  │   256MB, shared CPU)  │ │
@@ -1326,7 +1337,7 @@ External:
 ### 16.3 Estimated Monthly Cost
 
 | Service | Tier | Est. Cost |
-|---------|------|-----------|
+| ------- | ---- | --------- |
 | Fly.io Go backend | 1 shared-cpu-1x, 512MB | ~$3.50 |
 | Fly.io Next.js | 1 shared-cpu-1x, 256MB | ~$1.75 |
 | Fly Postgres | 1 node, 1GB, 10GB disk | ~$3.50 |
@@ -1342,6 +1353,7 @@ The LLM API cost dominates. Can be reduced by caching, using cheaper models, or 
 ### 16.4 CI/CD
 
 GitHub Actions:
+
 1. **CI** (`ci.yml`): On PR — lint (golangci-lint + ESLint), test (Go + Jest), build both binaries
 2. **Deploy** (`deploy.yml`): On merge to main — build Docker images, deploy to Fly.io
 
@@ -1382,7 +1394,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 ### 18.1 Security
 
 | Concern | Approach |
-|---------|----------|
+| ------- | ---------- |
 | Transport encryption | TLS everywhere (Fly.io handles SSL termination) |
 | PII at rest | Postgres column-level encryption for email; R2 server-side encryption |
 | SQL injection | Parameterized queries via pgx (no string interpolation) |
@@ -1395,7 +1407,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 ### 18.2 GDPR (Light Touch)
 
 | Requirement | Implementation |
-|-------------|---------------|
+| ----------- | -------------- |
 | Consent | Terms acceptance during onboarding, stored in `users` table |
 | Data access | `GET /v1/users/me/export` → generates JSON with all user data |
 | Data deletion | `DELETE /v1/users/me` → cascades through all tables + deletes R2 files |
@@ -1408,6 +1420,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 ## 19. Phased Delivery Plan
 
 ### Phase 1: Foundation (Weeks 1-3)
+
 **Goal: Authenticated user can see their profile and browse ingested jobs.**
 
 - [ ] Repository setup: monorepo, Go + Next.js, CI pipeline
@@ -1421,6 +1434,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 **Deliverable:** User can sign up, complete onboarding, and see a paginated list of ingested jobs.
 
 ### Phase 2: Matching + Job Feed (Weeks 4-5)
+
 **Goal: Jobs are ranked and explained for each user.**
 
 - [ ] Database: match_scores table, resumes table
@@ -1434,6 +1448,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 **Deliverable:** User sees personalized job feed with relevance scores and explanations.
 
 ### Phase 3: Applications + AI (Weeks 6-8)
+
 **Goal: User can start an application, get AI-generated cover letter, and track it.**
 
 - [ ] Database: applications, application_events tables
@@ -1441,13 +1456,14 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 - [ ] Prompt templates: cover letter, form answers, job insights
 - [ ] Application pipeline: create draft → AI generate → edit → submit → track
 - [ ] State machine: enforce valid transitions
-- [ ] Daily limit enforcement
+- [ ] Credit enforcement
 - [ ] Frontend: application workspace (cover letter editor, form answers), tracker page
 - [ ] Audit logging
 
 **Deliverable:** Full application flow — from browsing to AI-assisted application preparation to tracking.
 
 ### Phase 4: Notifications + Polish (Weeks 9-10)
+
 **Goal: Email notifications, data export, production hardening.**
 
 - [ ] Email: Resend integration, welcome + new matches + daily digest
@@ -1461,6 +1477,7 @@ Use Fly.io log shipping + a free Sentry tier for error tracking in both frontend
 **Deliverable:** Production-ready v1 with notifications, compliance, and polish.
 
 ### Phase 5: Browser Extension (v1.1 — Weeks 11-14)
+
 **Goal: Autofill ATS forms from within the browser.**
 
 - [ ] Chrome MV3 extension: detect ATS pages (Greenhouse, Lever, Ashby)
@@ -1480,7 +1497,7 @@ Documented here for completeness; not implemented in v1.
 
 ### 20.1 Chrome MV3 Extension
 
-```
+```md
 ┌─────────────────────────────────────────────┐
 │              Browser Extension               │
 │                                              │
@@ -1517,7 +1534,7 @@ Documented here for completeness; not implemented in v1.
 ### 20.2 ATS Detection Patterns
 
 | ATS | Detection | Field Mapping |
-|-----|-----------|---------------|
+| ----- | ----------- | --------------- |
 | Greenhouse | URL pattern: `boards.greenhouse.io/*` | Standard form IDs |
 | Lever | URL pattern: `jobs.lever.co/*` | Standard form IDs |
 | Ashby | URL pattern: `jobs.ashbyhq.com/*` | Standard form IDs |
@@ -1528,8 +1545,9 @@ Documented here for completeness; not implemented in v1.
 ## Appendix: Key Dependencies
 
 ### Go Backend
+
 | Package | Purpose |
-|---------|---------|
+| --------- | --------- |
 | `pgx/v5` | Postgres driver |
 | `golang-migrate` | Database migrations |
 | `go-chi/chi` or `net/http` (1.22+) | HTTP router (evaluate; stdlib may suffice) |
@@ -1544,8 +1562,9 @@ Documented here for completeness; not implemented in v1.
 | `testcontainers-go` | Test infrastructure |
 
 ### Next.js Frontend
+
 | Package | Purpose |
-|---------|---------|
+| ------- | ------- |
 | `next-auth` v5 | Authentication |
 | `@tanstack/react-query` | Data fetching + caching |
 | `react-hook-form` | Form management |

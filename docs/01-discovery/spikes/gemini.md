@@ -113,7 +113,7 @@ erDiagram
     USERS {
         uuid id PK
         string email UK
-        string plan_tier "free | paid"
+        int credit_balance
         string stripe_customer_id
         vector profile_embedding
     }
@@ -156,8 +156,8 @@ stateDiagram-v2
 
 ## 5. Security, Limits, & Monetization
 
-* **Daily Limits Reset:** Calculated dynamically using `SELECT count(*) WHERE user_id = $1 AND submitted_at >= current_date AT TIME ZONE 'UTC'`. Resets exactly at midnight UTC.
-* **Tier Management:** Users default to `free` (2 apps/day). Stripe webhooks (`customer.subscription.updated`) hit the backend to update the `plan_tier` to `paid` (10 apps/day).
+* **Credits:** Users have a `credit_balance` (5 on signup). Each application submission consumes 1 credit.
+* **Purchasing Credits:** Stripe Checkout is used to buy credit packs; webhooks (e.g., `checkout.session.completed`) increment the user's balance.
 * **Idempotency:** * Job ingestion relies on `INSERT ... ON CONFLICT (source, source_job_id) DO UPDATE`.
   * LLM generation checks if `cover_letter` is non-null before consuming OpenAI tokens.
 

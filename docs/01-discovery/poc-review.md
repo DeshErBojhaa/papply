@@ -30,7 +30,7 @@ Apply solves this by automating discovery and preparation while keeping submissi
 
 - **Compliance-first**: Only ingest from approved job sources. Respect robots.txt, terms of service. Maintain audit trails. No scraping gray areas.
 - **Human-in-the-loop**: The system prepares applications, but nothing is ever submitted without explicit user approval. The user reviews every cover letter, every form answer, every submission.
-- **Multi-tenant with limits**: Free tier (2 applications/day) and paid tier (10 applications/day) to manage costs and prevent abuse.
+- **Credits-based access**: Users buy credits, spend 1 per application, and receive 5 credits on signup.
 
 ### Target Users
 
@@ -64,8 +64,8 @@ Step 4: REVIEW & APPROVE        Step 5: TRACK                         │
   ┌──────────────────────┐      │ Application log  │     │ Browser Extension   │
   │ Review cover letter  │      │ Status tracking  │◄────│ (autofills ATS      │
   │ Edit form answers    │      │ Event history    │     │  forms on the       │
-  │ Choose resume        │      │ Daily limit      │     │  actual career      │
-  │                      │      │   enforcement    │     │  page)              │
+ │ Choose resume        │      │ Credit           │     │  actual career      │
+ │                      │      │   enforcement    │     │  page)              │
   │  [Approve] [Skip]   │      └─────────────────┘     └─────────────────────┘
   └──────────────────────┘
      Nothing submitted
@@ -87,7 +87,7 @@ These terms appear throughout the codebase and documentation:
 | **Required Phrases** | Hidden keywords in job descriptions (e.g., "include the phrase 'blue sky'") used to filter bot applications — we extract and surface them to users |
 | **Upsert** | Insert-or-update: if a job from the same source with the same external ID exists, update it; otherwise create it |
 | **Application Event** | An immutable audit log entry for an application (created, submitted, rejected, etc.) |
-| **Plan Tier** | User subscription level: `free` (2 apps/day) or `paid` (10 apps/day) |
+| **Credit Balance** | User's available credits (starts at 5, decremented per application) |
 | **Partner API** | APIs that require formal business agreements (LinkedIn, Indeed) — currently stubbed |
 
 ---
@@ -114,12 +114,12 @@ These terms appear throughout the codebase and documentation:
 | Job matching/ranking | **Not started** | Empty stub |
 | AI generation (cover letters, form answers) | **Not started** | No AI integration |
 | Browser extension | **Not started** | Not in POC scope |
-| Rate limiting | **Not started** | Constants defined (2/day free, 10/day paid) but not enforced |
+| Credit enforcement | **Not started** | Credits constants defined (1 per application, 5 on signup) but not enforced |
 
 ### What the POC Is NOT
 
 - **Not production-ready.** No auth, no middleware, no observability, no rate limiting.
-- **Not the final architecture.** The production system is being designed separately in `docs/03-design/`. This POC is a reference implementation.
+- **Not the final architecture.** The production system is being designed separately in `docs/03-tech_design/`. This POC is a reference implementation.
 - **Not a monolith commitment.** The two-binary split (API + Worker) is a starting point; production may use different service boundaries.
 
 ---
@@ -255,7 +255,7 @@ apply/
 │   │── # Stubbed services (interfaces or constants only)
 │   ├── matching/                 # [STUB] Job-to-user matching/ranking
 │   ├── profiles/                 # [STUB] User profile management
-│   ├── limits/                   # [STUB] Rate limiting (constants: 2/day free, 10/day paid)
+│   ├── credits/                  # [STUB] Credit enforcement (1 per application, 5 on signup)
 │   ├── notifications/            # [STUB] Email/push notifications
 │   ├── storage/                  # [INTERFACE] ObjectStore (Put/Get/Delete) for file uploads
 │   └── queue/                    # [INTERFACE] Queue (Enqueue) for async events
@@ -263,7 +263,7 @@ apply/
 ├── docs/                         # Architecture documentation (separate from POC code)
 │   ├── 01-discovery/             # Scope, tech eval, this POC review, spikes
 │   ├── 02-decisions/             # ADRs
-│   ├── 03-design/                # System architecture, backend, frontend
+│   ├── 03-tech_design/            # System architecture, backend, frontend
 │   ├── 04-plans/                 # Phased delivery
 │   └── 05-api/                   # OpenAPI specs
 │
@@ -499,8 +499,8 @@ This is the most complete and novel part of the POC. The worker runs a single in
 ├──────────────────────┤          ├──────────────────────────────────┤
 │ id         TEXT  PK  │          │ id              TEXT  PK         │
 │ email      TEXT  UQ  │          │ source          TEXT  NOT NULL   │
-│ plan_tier  TEXT      │          │ source_job_id   TEXT  NOT NULL   │
-│   def: 'free'        │          │ url             TEXT             │
+│ credit_balance INT   │          │ source_job_id   TEXT  NOT NULL   │
+│   def: 5             │          │ url             TEXT             │
 │ region     TEXT      │          │ apply_url       TEXT             │
 │ preferred_ JSONB []  │          │ title           TEXT             │
 │   roles              │          │ company         TEXT             │
@@ -890,7 +890,7 @@ Single fetch attempt per source, no backoff, no retry. No rate limiting on outbo
 
 ### Missing Indexes
 - No `applications(user_id, job_id)` — can't efficiently check "already applied?"
-- No `applications(user_id, submitted_at)` — can't efficiently enforce daily limits
+- No credit ledger or balance history — can't audit credit usage or reconciliations
 - No unique constraint preventing duplicate applications for same user+job
 
 ---

@@ -110,7 +110,7 @@ The current POC has two binaries (`cmd/api` HTTP server, `cmd/worker` ingestion)
 
 ## Docs Structure
 
-**Flow:** `01-discovery/` → `02-decisions/` → `03-design/` → `04-plans/` → GitHub Issues
+**Flow:** `01-discovery/` → `02-decisions/` → `03-tech_design/` → `04-plans/` → GitHub Issues
 
 ```
 docs/
@@ -123,7 +123,7 @@ docs/
 │       └── README.md               # Spike index with status
 ├── 02-decisions/                   # ADRs — answers from spikes
 │   └── 000-template.md
-├── 03-design/                      # Architecture blueprints
+├── 03-tech_design/                  # Architecture blueprints
 │   ├── overview.md                 # System-level: how pieces connect
 │   ├── backend/
 │   │   ├── architecture.md         # Service boundaries, layers, patterns

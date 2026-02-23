@@ -1248,7 +1248,7 @@ body {
           <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
           <div class="flow-content">
             <h4>Start Application</h4>
-            <p><code>POST /v1/applications { job_id }</code> → check daily limit (Redis counter) → check duplicate (UNIQUE constraint) → get primary resume → create application (status: draft) → log audit event</p>
+            <p><code>POST /v1/applications { job_id }</code> → check credit balance → check duplicate (UNIQUE constraint) → get primary resume → create application (status: draft) → log audit event</p>
           </div>
         </div>
         <div class="flow-step">
