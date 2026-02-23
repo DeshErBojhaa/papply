@@ -1406,7 +1406,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
           <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
           <div class="flow-content">
             <h4>Start Application</h4>
-            <p><code>POST /v1/applications { job_id }</code> → check daily limit (Redis counter) → check duplicate (UNIQUE constraint) → get primary resume → create application (status: draft) → log audit event</p>
+            <p><code>POST /v1/applications { job_id }</code> → check credit balance → check duplicate (UNIQUE constraint) → get primary resume → create application (status: draft) → log audit event</p>
           </div>
         </div>
         <div class="flow-step">
@@ -1513,7 +1513,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
               <div class="w-btn w-btn-primary" style="padding:12px 28px;font-size:15px">Start Free →</div>
               <div class="w-btn w-btn-outline" style="padding:12px 28px;font-size:15px">See How It Works</div>
             </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:12px">Free tier · 2 applications/day · No credit card</div>
+            <div style="font-size:12px;color:var(--wtext4);margin-top:12px">5 credits on signup · 1 credit per application</div>
           </div>
           <div class="w-landing-features">
             <div class="w-landing-feat">
@@ -1548,7 +1548,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
               <div class="w-btn w-btn-primary" style="padding:12px 28px;font-size:15px">Start Free →</div>
               <div class="w-btn w-btn-outline" style="padding:12px 28px;font-size:15px">See How It Works</div>
             </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:12px">Free tier · 2 applications/day · No credit card</div>
+            <div style="font-size:12px;color:var(--wtext4);margin-top:12px">5 credits on signup · 1 credit per application</div>
           </div>
           <div class="w-landing-features">
             <div class="w-landing-feat">
@@ -2292,7 +2292,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 </div>
                 <!-- CTA -->
                 <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Start Application →</div>
-                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">2 of 2 daily applications remaining</div>
+                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">5 credits remaining</div>
               </div>
             </div>
           </div>
@@ -2363,7 +2363,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 </div>
                 <!-- CTA -->
                 <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Start Application →</div>
-                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">2 of 2 daily applications remaining</div>
+                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">5 credits remaining</div>
               </div>
             </div>
           </div>
@@ -2633,7 +2633,7 @@ Ahmed Tamjid</div>
               <div class="w-btn w-btn-primary">Go to Tracker →</div>
               <div class="w-btn w-btn-outline">Browse More Jobs</div>
             </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 of 2 daily applications used</div>
+            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 credit used, 4 remaining</div>
           </div>
         </div>
       </div>
@@ -2660,7 +2660,7 @@ Ahmed Tamjid</div>
               <div class="w-btn w-btn-primary">Go to Tracker →</div>
               <div class="w-btn w-btn-outline">Browse More Jobs</div>
             </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 of 2 daily applications used</div>
+            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 credit used, 4 remaining</div>
           </div>
         </div>
       </div>
@@ -3270,7 +3270,7 @@ Ahmed Tamjid</div>
 <section class="section" id="rate-limit">
   <div class="section-step">SUPPLEMENTARY</div>
   <div class="section-title">Daily Limit Reached</div>
-  <div class="section-desc">What users see when they've used both daily applications. Clear messaging, no dead end — they can still browse and draft.</div>
+  <div class="section-desc">What users see when they're out of credits. Clear messaging, no dead end — they can still browse and draft.</div>
 
   <div class="wireframe-pair">
     <div>
@@ -3287,8 +3287,8 @@ Ahmed Tamjid</div>
             </div>
             <div style="background:var(--worange-bg);border:1px solid var(--worange);border-radius:10px;padding:20px;text-align:center;margin-bottom:20px">
               <div style="font-size:28px;margin-bottom:8px">⏳</div>
-              <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Daily limit reached</div>
-              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You've used both of your free daily applications.<br>Your limit resets in <strong style="color:var(--wtext)">14 hours 23 minutes</strong>.</div>
+              <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Out of credits</div>
+              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You're out of credits.<br>Buy more to apply now, or save this job for later.</div>
               <div style="display:flex;gap:8px;justify-content:center">
                 <div class="w-btn w-btn-primary w-btn-sm">🔖 Save for Later</div>
                 <div class="w-btn w-btn-outline w-btn-sm">Browse Other Jobs</div>
@@ -3319,8 +3319,8 @@ Ahmed Tamjid</div>
             </div>
             <div style="background:var(--worange-bg);border:1px solid var(--worange);border-radius:10px;padding:20px;text-align:center;margin-bottom:20px">
               <div style="font-size:28px;margin-bottom:8px">⏳</div>
-              <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Daily limit reached</div>
-              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You've used both of your free daily applications.<br>Your limit resets in <strong style="color:var(--wtext)">14 hours 23 minutes</strong>.</div>
+              <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Out of credits</div>
+              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You're out of credits.<br>Buy more to apply now, or save this job for later.</div>
               <div style="display:flex;gap:8px;justify-content:center">
                 <div class="w-btn w-btn-primary w-btn-sm">🔖 Save for Later</div>
                 <div class="w-btn w-btn-outline w-btn-sm">Browse Other Jobs</div>

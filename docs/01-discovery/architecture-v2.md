@@ -41,44 +41,43 @@
 All product and technical decisions made during discovery, for quick reference.
 
 | Decision | Choice |
-|----------|--------|
-| Target audience | Small community (50–200 users) |
+| ---------- | -------- |
+| Target audience | Small community (50–2000 users) |
 | MVP scope | Web app only; browser extension in v1.1 |
 | Timeline | No hard deadline, quality over speed |
 | LLM provider | Multi-provider (Anthropic + OpenAI), abstracted behind interface |
-| Matching strategy | Structured rules for v1; add vector similarity later |
+| Matching strategy | TODO: Revisit. Structured rules for v1; add vector similarity later |
 | Frontend | Next.js 14+ (App Router) + shadcn/ui + Tailwind |
 | Deployment | Fly.io free tier (Go API + Postgres + Redis), migrate if costs grow |
 | GDPR | Light touch: encrypt PII, support data deletion |
 | Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
-| Monetization | Deferred — everyone gets free tier (2 apps/day) in v1 |
 | Cost strategy | All infrastructure on free tiers; only LLM API costs (~$40/mo) |
 | User-submitted URLs | Design interface now, implement in v1.1 |
-| Notifications | Email (new matches + daily digest + weekly recap) + in-app toasts |
+| Notifications | Email (new matches + daily digest + weekly recap) + in-app toasts. Not necessary for MVP. |
 | Matching explainability | Show relevance score + match reasons with 7 weighted signals |
 | Resume model | Single primary resume per application, changeable per application |
 | Resume parsing | AI-powered multi-stage: upload → text extract → skill extraction → profile suggestions |
 | Cover letter editing | Light edit (plain textarea) with regenerate + copy actions |
 | Onboarding approach | Hybrid: questionnaire (4 steps) + resume upload with AI parsing + AI follow-up (skippable) + completion celebration screen |
 | HTTP router | go-chi/chi v5 (middleware chaining, route groups) |
-| Application statuses | draft → submitted → interviewing (phone_screen, on_site) → rejected / offer → accepted / declined / withdrawn |
-| Application notes | Timestamped user notes per application with timeline view |
-| Saved jobs | Bookmark system with dedicated filter tab on job feed |
+| Application statuses | applied/not interested |
+| Saved jobs | Bookmark system with dedicated filter tab on job feed. Not necessary for MVP. |
 | Data stores | Postgres (primary) + Redis (cache, queues, rate limits) |
 | Repo structure | Monorepo (Go backend + Next.js frontend) |
 | Architecture boundary | Go API (separate process) + Next.js frontend (separate process) |
 | Employment types | full_time, contract, part_time, freelance, any |
-| Daily limit UX | Dedicated screen with countdown timer, actionable alternatives |
+| Credit balance UX | Out-of-credits screen with purchase CTA and alternatives |
 | Error pages | Friendly 404 with navigation recovery |
 | Delete account | Type-to-confirm destructive action pattern |
 | Toast notifications | Bottom-right desktop, bottom-center mobile, 4s auto-dismiss, optional undo |
+| Monetization | Credit system: users buy credits and spend them per application. New users get 5 credits on signup. |
 
 ---
 
 ## 2. System Overview
 
-```
+```md
 ┌─────────────────────────────────────────────────────────────────────┐
 │                           USERS                                     │
 │                     (Browser / Mobile)                               │
@@ -134,7 +133,7 @@ All product and technical decisions made during discovery, for quick reference.
 │  Core entities │ │  Job queues  │ │  Resume files  │
 │  Saved jobs    │ │  Rate limits │ │  Cover letters │
 │  App notes     │ │  Cache       │ │  Generated docs│
-│  Audit trail   │ │  Daily limits│ │  Data exports  │
+│  Audit trail   │ │  Credits     │ │  Data exports  │
 │  Matching data │ │  AI cache    │ │                │
 └────────────────┘ └──────────────┘ └────────────────┘
 
@@ -195,7 +194,7 @@ These principles guide every design decision:
 
 Monorepo with clear separation between Go backend and Next.js frontend.
 
-```
+```md
 apply/
 ├── backend/                          # Go backend (API + workers)
 │   ├── cmd/
@@ -322,7 +321,7 @@ apply/
 │   │   │   │   ├── page.tsx          # Dashboard: stats, top matches, quick actions
 │   │   │   │   ├── jobs/
 │   │   │   │   │   ├── page.tsx      # Job feed with filters + saved tab + sort options
-│   │   │   │   │   └── [id]/page.tsx # Job detail + match breakdown + skills match + daily limit
+│   │   │   │   │   └── [id]/page.tsx # Job detail + match breakdown + skills match + credits
 │   │   │   │   ├── applications/
 │   │   │   │   │   ├── page.tsx      # Application tracker (kanban board + list view toggle)
 │   │   │   │   │   └── [id]/page.tsx # Application detail: cover letter, notes timeline, status actions
@@ -352,7 +351,7 @@ apply/
 │   │   │   │   ├── match-reasons.tsx # 7-signal match breakdown display
 │   │   │   │   ├── skills-match.tsx  # Skills with ✓ matched / ⚠ partial indicators
 │   │   │   │   ├── job-detail.tsx
-│   │   │   │   └── daily-limit.tsx   # Rate limit reached screen with countdown
+│   │   │   │   └── out-of-credits.tsx # Credit depleted screen with purchase CTA
 │   │   │   ├── applications/
 │   │   │   │   ├── application-card.tsx
 │   │   │   │   ├── workspace-generating.tsx  # AI generation loading state
@@ -380,7 +379,7 @@ apply/
 │   │   │       ├── confirm-dialog.tsx    # Generic confirmation modal
 │   │   │       ├── delete-confirm.tsx    # Type-to-confirm destructive action
 │   │   │       ├── toast-provider.tsx    # Toast container + positioning
-│   │   │       └── countdown-timer.tsx   # Daily limit reset countdown
+│   │   │       └── credits-balance.tsx   # Credits remaining badge/banner
 │   │   │
 │   │   ├── lib/
 │   │   │   ├── api.ts               # API client (fetch wrapper with auth headers)
@@ -394,7 +393,7 @@ apply/
 │   │   │   ├── use-notes.ts         # Application notes CRUD
 │   │   │   ├── use-profile.ts
 │   │   │   ├── use-resumes.ts
-│   │   │   ├── use-daily-limit.ts   # Track remaining applications + reset countdown
+│   │   │   ├── use-credits.ts       # Track credit balance + refresh
 │   │   │   └── use-toast.ts         # Toast notification hook
 │   │   │
 │   │   └── types/
@@ -468,7 +467,7 @@ A centralized error type system that maps domain errors to HTTP status codes. Ev
 | ErrValidation | `validation` | 400 | Invalid input, wrong file type, missing fields |
 | ErrForbidden | `forbidden` | 403 | Accessing another user's resource |
 | ErrConflict | `conflict` | 409 | Duplicate application to same job, duplicate saved job |
-| ErrLimitExceeded | `limit_exceeded` | 429 | Daily application limit, rate limit |
+| ErrInsufficientCredits | `insufficient_credits` | 402 | Not enough credits to start an application |
 | ErrUnavailable | `unavailable` | 503 | LLM provider down, external service failure |
 
 ### 5.4 Domain Services
@@ -478,10 +477,10 @@ Each service encapsulates business logic for its domain. Services never call eac
 | Service | Responsibilities | Dependencies |
 |---------|-----------------|--------------|
 | `user.Service` | Profile CRUD, onboarding completion, preference updates, GDPR export/deletion | UserStore |
-| `job.Service` | Job CRUD, feed queries with filter/sort/pagination, daily limit checks | JobStore, Redis (cache) |
+| `job.Service` | Job CRUD, feed queries with filter/sort/pagination, credit balance checks | JobStore, Redis (cache) |
 | `savedjob.Service` | Bookmark toggle (idempotent), list saved jobs, count saved | SavedJobStore |
 | `resume.Service` | Upload (R2 + text extract), delete (cascade R2), set primary, list with skills | ResumeStore, FileStorage, AI (parser) |
-| `application.Service` | Create draft, AI generation trigger, edit, submit (state machine), status transitions | ApplicationStore, AI, MatchingEngine, Redis (daily counter) |
+| `application.Service` | Create draft, AI generation trigger, edit, submit (state machine), status transitions | ApplicationStore, AI, MatchingEngine, UserStore (credits) |
 | `note.Service` | Create timestamped note on application, list notes for application | NoteStore |
 | `matching.Engine` | Compute score for user×job pair, batch recompute, generate explanations | MatchStore, UserStore, JobStore |
 | `notification.Service` | Dispatch welcome, new-match, digest, weekly recap emails | EmailService, UserStore, MatchStore |
@@ -569,7 +568,7 @@ The blueprint defines 22 unique screens, each with loading, empty, and error sta
 /dashboard/jobs                  → Job feed: filter tabs, sort dropdown, job cards with save
 /dashboard/jobs?filter=saved     → Saved jobs filter (same page, filtered view)
 /dashboard/jobs/[id]             → Job detail: description, 7-signal match, skills match, apply CTA
-/dashboard/jobs/[id]             → Daily limit reached state (conditional, same route)
+/dashboard/jobs/[id]             → Out of credits state (conditional, same route)
 /dashboard/applications          → Tracker: kanban board + list view toggle
 /dashboard/applications/[id]     → Application workspace (draft): generating → review states
 /dashboard/applications/[id]     → Submitted confirmation (post-submit, one-time)
@@ -621,8 +620,8 @@ Job Feed (list with score badges + bookmark toggles)
       "✓ Posted 2 hours ago"
     - Skills Match section:
       "Go ✓" "PostgreSQL ✓" "REST APIs ✓" "Docker ✓" "Java ⚠"
-    - [Start Application →] button with "2 of 2 daily applications remaining"
-    - OR: Daily limit reached state with countdown timer + alternative actions
+    - [Start Application →] button with "5 credits remaining"
+    - OR: Out of credits state with purchase CTA + alternative actions
   → Application Workspace (generating state)
     - AI generating cover letter with progress indicator
     - Resume card showing selected resume + match summary
@@ -635,7 +634,7 @@ Job Feed (list with score badges + bookmark toggles)
   → Submitted Confirmation
     - 🎉 celebration moment
     - Next steps: copy cover letter, download resume, go to tracker
-    - "1 of 2 daily applications used"
+    - "1 credit used, 4 remaining"
   → Tracker updated with new "Submitted" card
 ```
 
@@ -700,7 +699,7 @@ Key API client methods:
 | `updateStatus(id, status, sub)` | `POST /v1/applications/{id}/status` | Transition status |
 | `addNote(appId, content)` | `POST /v1/applications/{id}/notes` | Add timestamped note |
 | `getNotes(appId)` | `GET /v1/applications/{id}/notes` | List notes |
-| `getDailyLimit()` | `GET /v1/users/me/daily-limit` | Remaining apps + reset time |
+| `getCreditBalance()` | `GET /v1/users/me/credits` | Current credit balance |
 | `uploadResume(file)` | `POST /v1/resumes` | Multipart upload |
 | `getResumeParseStatus(id)` | `GET /v1/resumes/{id}/parse-status` | Poll AI parsing progress |
 
@@ -722,7 +721,7 @@ CREATE TABLE users (
     id            TEXT PRIMARY KEY,
     email         TEXT NOT NULL UNIQUE,
     name          TEXT NOT NULL DEFAULT '',
-    plan_tier     TEXT NOT NULL DEFAULT 'free',
+    credit_balance INTEGER NOT NULL DEFAULT 5,
     region        TEXT NOT NULL DEFAULT '',
     preferred_roles JSONB NOT NULL DEFAULT '[]',
     skills        JSONB NOT NULL DEFAULT '[]',
@@ -910,7 +909,7 @@ PUT   /v1/users/me                      → Update profile (preferences, skills,
 DELETE /v1/users/me                     → Delete account + all data (GDPR)
 POST  /v1/users/me/onboarding          → Complete onboarding (triggers match computation)
 GET   /v1/users/me/stats               → Dashboard stats (apps today, total, matches, interviewing)
-GET   /v1/users/me/daily-limit         → { remaining: 2, limit: 2, resets_at: "..." }
+GET   /v1/users/me/credits             → { credit_balance: 5 }
 POST  /v1/users/me/export              → Request data export (GDPR)
 ```
 
@@ -1009,18 +1008,16 @@ The `total` field is included for display ("47 matches found") but may be approx
 ```json
 {
   "error": {
-    "code": "limit_exceeded",
-    "message": "Daily application limit reached",
+    "code": "insufficient_credits",
+    "message": "Not enough credits to start an application",
     "details": {
-      "remaining": 0,
-      "limit": 2,
-      "resets_at": "2026-02-23T00:00:00Z"
+      "credit_balance": 0
     }
   }
 }
 ```
 
-The frontend uses the `code` field to render context-specific UI (e.g., the daily limit reached screen with countdown timer uses `resets_at` from the error details).
+The frontend uses the `code` field to render context-specific UI (e.g., the out-of-credits screen with a purchase CTA).
 
 ---
 
@@ -1266,16 +1263,16 @@ The job feed supports filtering by minimum score (e.g., `≥ 80% Match` tab) and
 ```
 User clicks "Start Application →" on job detail page
     │
-    ├─ IF daily limit reached:
-    │    → Return 429 with resets_at
-    │    → Frontend shows daily limit reached screen
-    │      (countdown timer, save for later, alternative actions)
+    ├─ IF insufficient credits:
+    │    → Return 402 with credit_balance
+    │    → Frontend shows out-of-credits screen
+    │      (purchase CTA, save for later, alternative actions)
     │    → STOP
     │
     ▼
 POST /v1/applications { job_id, resume_id? }
     │
-    ├─ Check daily limit (Redis counter)
+    ├─ Check credit balance (users table)
     ├─ Check duplicate (UNIQUE user_id + job_id constraint)
     ├─ Get user profile + selected resume (or primary)
     ├─ Create application (status: draft)
@@ -1310,7 +1307,7 @@ POST /v1/applications/{id}/submit
     ├─ Validate: status must be "draft"
     ├─ Transition: draft → submitted
     ├─ Set submitted_at timestamp
-    ├─ Increment daily counter in Redis
+    ├─ Decrement user credit balance
     ├─ Increment resume usage_count
     ├─ Create audit event: "submitted"
     │
@@ -1323,7 +1320,7 @@ Submitted Confirmation Screen
     │   - Download resume to upload
     │   - Track status in application tracker
     │   - Included in daily digest
-    ├─ "1 of 2 daily applications used"
+    ├─ "1 credit used, 4 remaining"
     ├─ [Go to Tracker →] and [Browse More Jobs] buttons
     │
     ▼
@@ -1347,21 +1344,21 @@ Tracker Board shows card under appropriate column
 Terminal state: accepted / rejected / declined / withdrawn
 ```
 
-### 13.2 Daily Limit System
+### 13.2 Credit Balance System
 
-The daily limit (2 applications/day on free tier) is enforced at multiple levels:
+Credits (1 per application) are enforced at multiple levels:
 
 | Layer | Enforcement |
 |-------|------------|
-| Backend (Redis) | Counter keyed by `daily_limit:{user_id}:{date}`, TTL 24h |
-| Backend (API) | `POST /v1/applications` returns 429 if limit reached, with `resets_at` in error details |
-| Frontend (header) | Dashboard shows "2 applications remaining today" |
-| Frontend (job detail) | CTA shows remaining count: "2 of 2 daily applications remaining" |
-| Frontend (limit screen) | Full-page experience with countdown timer and alternative actions |
-| Frontend (toast) | Warning toast: "1 application remaining today" after first submission |
-| Frontend (submitted) | "1 of 2 daily applications used" on confirmation screen |
+| Backend (Postgres) | `users.credit_balance` is decremented on submit |
+| Backend (API) | `POST /v1/applications` returns 402 if credits are insufficient |
+| Frontend (header) | Dashboard shows "Credits remaining: 5" |
+| Frontend (job detail) | CTA shows remaining count: "5 credits remaining" |
+| Frontend (out-of-credits screen) | Full-page experience with purchase CTA and alternatives |
+| Frontend (toast) | Warning toast: "1 credit remaining" after applying |
+| Frontend (submitted) | "1 credit used, 4 remaining" on confirmation screen |
 
-The `GET /v1/users/me/daily-limit` endpoint returns `{ remaining, limit, resets_at }` for the frontend countdown timer.
+The `GET /v1/users/me/credits` endpoint returns `{ credit_balance }` for the frontend.
 
 ---
 
@@ -1947,10 +1944,10 @@ The implementation is broken into 10 focused phases, each with a clear scope bou
 
 **Scope**:
 - Application service:
-  - `POST /v1/applications { job_id }` → create draft, check daily limit, check duplicate
+  - `POST /v1/applications { job_id }` → create draft, check credit balance, check duplicate
   - State machine: draft → submitted → interviewing → rejected/offer → accepted/declined/withdrawn
   - `PATCH /v1/applications/{id}` → update cover letter, form answers, resume_id
-  - `POST /v1/applications/{id}/submit` → validate draft status, transition, set submitted_at, increment daily counter
+  - `POST /v1/applications/{id}/submit` → validate draft status, transition, set submitted_at, decrement credits
   - `POST /v1/applications/{id}/status { status, sub_status }` → validated transition
   - `DELETE /v1/applications/{id}` → withdraw
 - `applications` table with sub_status field
@@ -1959,17 +1956,17 @@ The implementation is broken into 10 focused phases, each with a clear scope bou
   - Prompt template: job + user profile + resume → 250-350 word cover letter
   - `POST /v1/applications/{id}/generate-cover-letter` → regenerate
   - Cache in Redis (key: hash of job+user+resume input)
-- Daily limit enforcement:
-  - Redis counter: `daily_limit:{user_id}:{YYYY-MM-DD}`, TTL 24h
-  - `GET /v1/users/me/daily-limit` → remaining, limit, resets_at
-  - 429 response with resets_at in error details when limit exceeded
+- Credit enforcement:
+  - `users.credit_balance` decremented on submit (1 credit per application)
+  - `GET /v1/users/me/credits` → credit_balance
+  - 402 response with `insufficient_credits` when balance is 0
 - Frontend:
   - "Start Application →" button on job detail with remaining count display
   - Application workspace — generating state (screen 14): AI progress indicator, resume card, match summary
   - Application workspace — review state (screen 15): editable textarea, ⟳ Regenerate, 📋 Copy, Change resume, Save Draft, Submit Application ✓
-  - Submitted confirmation (screen 16): 🎉 celebration, next steps (copy cover letter, download resume, go to tracker), daily usage count
-  - Daily limit reached screen (screen supplementary): countdown timer, save for later CTA, alternative actions
-  - Toast: warning after first submission ("1 application remaining today")
+  - Submitted confirmation (screen 16): 🎉 celebration, next steps (copy cover letter, download resume, go to tracker), credits remaining
+  - Out of credits screen (screen supplementary): purchase CTA, save for later CTA, alternative actions
+  - Toast: warning after first submission ("1 credit remaining")
   - Toast: success on submit ("Application submitted")
   - Toast: error on failed submit with retry
 
@@ -1979,7 +1976,7 @@ The implementation is broken into 10 focused phases, each with a clear scope bou
 - Copy button uses clipboard API
 - "Regenerate" makes a new AI call (costs money, tracked)
 
-**Deliverable**: Full application lifecycle from start to submit. AI-generated cover letters with edit capability. Daily limit enforced with countdown. Submitted confirmation with clear next steps.
+**Deliverable**: Full application lifecycle from start to submit. AI-generated cover letters with edit capability. Credits enforced with purchase CTA when depleted. Submitted confirmation with clear next steps.
 
 ---
 

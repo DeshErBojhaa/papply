@@ -26,7 +26,7 @@ Build a compliant, human-in-the-loop job application assistant that automates di
 
 - Compliance-first: only approved sources, respect robots.txt/terms
 - Human-in-the-loop: no submission without explicit user approval
-- Multi-tenant: free (2 apps/day) and paid (10 apps/day) tiers
+- Credits-based: users buy credits, 1 credit per application, 5 credits on signup
 
 ## Open Questions
 
