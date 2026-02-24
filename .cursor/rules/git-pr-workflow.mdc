@@ -1,0 +1,44 @@
+---
+description: Automate git workflow when asked to create a PR — commit, push, and open a pull request in one step.
+alwaysApply: true
+---
+
+# Git PR Workflow
+
+When the user asks to "create a PR" (or similar: "open a PR", "submit a PR", "make a PR"), perform the full workflow automatically:
+
+1. **Stage** all relevant changed files (`git add`). Exclude secrets (`.env*`, credentials).
+2. **Commit** with a well-formed message following `type(scope): description` convention.
+3. **Push** the current branch to `origin` with `-u`.
+4. **Create the PR** via `gh pr create` with a summary body.
+
+## Commit Message
+
+- Follow the repo convention: `type(scope): description`
+- Types: `feat`, `fix`, `refactor`, `docs`, `chore`
+- Focus on *why*, not *what*
+- Use a HEREDOC to pass the message for correct formatting
+- NEVER add `Co-Authored-By` lines
+
+## PR Body
+
+Use this template (passed via HEREDOC):
+
+```
+## Summary
+<1-3 bullet points describing the change>
+
+## Test plan
+<Checklist of verification steps>
+```
+
+## Rules
+
+- Always run `git status` and `git diff` first to understand what will be committed.
+- Run `git log --oneline -5` to match the commit style of the repo.
+- If there are no changes to commit, say so and stop.
+- If the branch has no upstream, push with `git push -u origin HEAD`.
+- Default base branch is `main` unless the user specifies otherwise.
+- Do NOT skip pre-commit hooks (`--no-verify`).
+- Do NOT force-push.
+- Return the PR URL to the user when done.
