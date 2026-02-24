@@ -52,7 +52,7 @@ Apply is an AI-powered job application assistant with a human-in-the-loop workfl
 - **Does NOT store credentials** — Auth via magic link + OAuth, no password storage
 - **Does NOT replace the ATS** — User still applies on the actual ATS site; Apply prepares materials
 - **Does NOT provide job alerts from arbitrary sources** — Only from curated ATS platforms
-- **Does NOT keep track of application status** — Application status is tracked by the ATS. On our platform, we only track the application status (applied/not interested).
+- **Does NOT keep track of application status** — Application status is tracked by the ATS. On our platform, we only track two states: submitted (application sent) and not interested (job dismissed).
 - **Does NOT allow cover letter API misuse** — Regeneration endpoint validates full workflow context (active match, user ownership, prior generation exists); raw `jobID` or arbitrary text payloads are rejected
 - **Does NOT offer real-time chat or support** — Email notifications only (v2)
 
@@ -81,7 +81,7 @@ All product and technical decisions made during discovery, for quick reference.
 | Cover letter abuse prevention | Regeneration API requires valid workflow state (active match + user ownership + prior generation); rejects raw jobID or freeform text to prevent use as a general-purpose LLM proxy |
 | Onboarding approach | Hybrid: questionnaire (4 steps) + resume upload with AI parsing + AI follow-up (skippable) + completion celebration screen |
 | HTTP router | go-chi/chi v5 (middleware chaining, route groups) |
-| Application statuses | applied/not interested |
+| Application statuses | submitted / not interested |
 | Saved jobs | Bookmark system with dedicated filter tab on job feed. Not necessary for v1 |
 | Data stores | Postgres (primary) + Redis (cache, queues, rate limits) |
 | Repo structure | Monorepo (Go backend + Next.js frontend) |
@@ -103,7 +103,7 @@ graph TB
     end
 
     subgraph Frontend
-        NextJS[Next.js 14+ App Router<br/>22 screens]
+        NextJS[Next.js 14+ App Router<br/>21 screens]
     end
 
     subgraph Backend

@@ -7,7 +7,7 @@
 
 ## 1. Journey Overview Map
 
-The complete user journey spans 22 primary screens plus supplementary states (empty, loading, error, rate-limit).
+The complete user journey spans 21 primary screens plus supplementary states (empty, loading, error, rate-limit).
 
 ```mermaid
 flowchart TD
@@ -25,7 +25,6 @@ flowchart TD
     Detail["Job Detail"]
     AppGen["Application Workspace\n(Generating)"]
     AppReview["Application Workspace\n(Review)"]
-    Submitted["Submitted Confirmation"]
     AppDetail["Application Detail"]
     Apps["My Applications\n(List)"]
     Resumes["Resume Manager"]
@@ -51,9 +50,7 @@ flowchart TD
     Feed --> Detail
     Detail --> AppGen
     AppGen --> AppReview
-    AppReview --> Submitted
-    Submitted --> Apps
-    Submitted --> Feed
+    AppReview -->|Save Draft| Apps
 
     Apps --> AppDetail
     AppDetail --> Detail
@@ -63,7 +60,6 @@ flowchart TD
 
     style Landing fill:#e8f5e9,stroke:#2e7d32
     style Dash fill:#e3f2fd,stroke:#1565c0
-    style Submitted fill:#e8f5e9,stroke:#2e7d32
     style DeleteConfirm fill:#ffebee,stroke:#c62828
 ```
 
@@ -327,7 +323,7 @@ flowchart TD
 
     Stats --> S1["🔵 New Matches\n(accent)"]
     Stats --> S2["⚪ Drafts Pending\n(neutral)"]
-    Stats --> S3["🟢 Applied\n(green)"]
+    Stats --> S3["🟢 Submitted\n(green)"]
     Stats --> S4["🟡 Credits Remaining\n(yellow)"]
 
     Quick --> Feed["Job Feed"]
@@ -347,7 +343,7 @@ sequenceDiagram
     participant BE as Backend
     participant AI as AI Service
     participant WS as App Workspace
-    participant Confirm as Confirmation
+    participant Apps as My Applications
 
     User->>Feed: Browse / search / filter jobs
     User->>Feed: Click job card
@@ -355,7 +351,7 @@ sequenceDiagram
 
     Note over Detail: Full description + match breakdown sidebar
 
-    User->>Detail: Click "Start Application →"
+    User->>Detail: Click "Generate Coverletter →"
     Detail->>BE: POST /v1/applications (creates draft)
 
     alt Credits available
@@ -367,10 +363,12 @@ sequenceDiagram
 
         User->>WS: Edit cover letter (optional)
         User->>WS: Regenerate (style: long/short/formal/informal)
-        User->>WS: Click "Submit Application"
-        WS->>BE: POST /v1/applications/:id/submit
+        User->>WS: Click "Save Draft"
+        WS-->>Apps: Redirect to My Applications
+        Note over Apps: User applies externally, then clicks "Mark as Submitted"
+        User->>Apps: Click "Mark as Submitted"
+        Apps->>BE: POST /v1/applications/:id/submit
         BE->>BE: Deduct 1 credit, set status=submitted
-        BE-->>Confirm: Redirect to confirmation
     else No credits
         BE-->>User: Out of credits screen
     end
@@ -431,16 +429,16 @@ flowchart LR
 
 ### 5.1 Application Lifecycle
 
-Apply does **not** track detailed application status (interviews, offers, rejections). The ATS tracks those. Apply only tracks two states: **draft** (in-progress) and **applied** (submitted).
+Apply does **not** track detailed application status (interviews, offers, rejections). The ATS tracks those. Apply only tracks two states: **draft** (in-progress) and **submitted** (application sent).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: User clicks "Start Application"
+    [*] --> Draft: User clicks "Generate Coverletter"
 
     Draft --> Draft: Edit cover letter
-    Draft --> Applied: Submit (costs 1 credit)
+    Draft --> Submitted: Mark as Submitted (costs 1 credit)
 
-    Applied --> [*]
+    Submitted --> [*]
 ```
 
 ### 5.2 Cover Letter Generation Flow
@@ -454,7 +452,7 @@ sequenceDiagram
     participant AI as AI Service
     participant DB as Database
 
-    User->>UI: Click "Start Application"
+    User->>UI: Click "Generate Coverletter"
     UI->>BE: POST /v1/applications
     BE->>DB: Create application (status=draft)
     BE->>Queue: Enqueue cover letter generation
@@ -473,11 +471,8 @@ sequenceDiagram
     UI->>UI: Poll returns content → display editor
 
     User->>UI: Review and edit cover letter
-    User->>UI: Click "Submit Application"
-    UI->>BE: POST /v1/applications/:id/submit
-    BE->>DB: Deduct 1 credit, status=submitted
-    BE-->>UI: 200 OK
-    UI->>UI: Redirect to confirmation screen
+    User->>UI: Click "Save Draft"
+    UI->>UI: Redirect to My Applications
 ```
 
 ### 5.3 My Applications (List)
@@ -488,13 +483,13 @@ A simple list of all applications. No Kanban board — Apply does not track post
 flowchart TD
     List["My Applications"]
     Drafts["📝 Drafts\n(in-progress applications)"]
-    Applied["📤 Applied\n(submitted applications)"]
+    Submitted["📤 Submitted\n(sent applications)"]
     Detail["Application Detail\n(view cover letter + job info)"]
 
     List --> Drafts
-    List --> Applied
+    List --> Submitted
     Drafts --> Detail
-    Applied --> Detail
+    Submitted --> Detail
 ```
 
 **Application Rules:**
@@ -504,8 +499,8 @@ flowchart TD
 | Credit cost | 1 credit deducted on submit (not on draft creation) |
 | Cover letter required | Cannot submit without a cover letter |
 | No duplicates | Unique constraint on (user_id, job_id) |
-| Transition guard | Only `draft` → `applied` is allowed |
-| Statuses tracked | `draft` (in-progress), `applied` (submitted). No post-submission tracking. |
+| Transition guard | Only `draft` → `submitted` is allowed |
+| Statuses tracked | `draft` (in-progress), `submitted` (application sent). No post-submission tracking. |
 
 ---
 
@@ -643,18 +638,16 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start["Click 'Start Application'"]
+    Start["Click 'Generate Coverletter'"]
     Check{"Credits > 0?"}
     Proceed["Create draft\n→ generate cover letter"]
     OOC["Out of Credits Screen"]
-    Save["💾 Save Job for Later"]
     Browse["🔍 Browse Other Jobs"]
     Buy["💳 Purchase Credits"]
 
     Start --> Check
     Check -->|Yes| Proceed
     Check -->|No| OOC
-    OOC --> Save
     OOC --> Browse
     OOC --> Buy
 
@@ -667,30 +660,30 @@ flowchart TD
 | ---- | ------ |
 | Initial credits | 5 on signup |
 | Cost per application | 1 credit on submit |
-| Zero credits behavior | Block submit, show purchase CTA + "Save for Later" |
+| Zero credits behavior | Block application start (no draft, no cover letter generation), show purchase CTA + alternatives. User can still browse jobs. |
 
 ### 8.2 AI Service Unavailable
 
 ```mermaid
 flowchart TD
-    Trigger["User clicks 'Start Application'"]
+    Trigger["User clicks 'Generate Coverletter'"]
     Draft["Create draft (status=draft)"]
     Queue["Enqueue AI generation"]
     Timeout{"AI responds\nwithin timeout?"}
     Success["Display generated cover letter"]
     Fallback["Show empty editor\n+ 'AI unavailable' banner"]
     Manual["User writes cover letter manually"]
-    Submit["Submit Application"]
+    Save["Save Draft → My Applications"]
 
     Trigger --> Draft --> Queue --> Timeout
-    Timeout -->|Yes| Success --> Submit
-    Timeout -->|No| Fallback --> Manual --> Submit
+    Timeout -->|Yes| Success --> Save
+    Timeout -->|No| Fallback --> Manual --> Save
 
     style Fallback fill:#ffebee,stroke:#c62828
 ```
 
 - AI timeout triggers a fallback: user can still write a cover letter manually.
-- The application remains in draft state until the user explicitly submits.
+- The application remains in draft state until the user explicitly marks it as submitted from My Applications.
 
 ### 8.3 404 / Page Not Found
 
@@ -781,7 +774,7 @@ sequenceDiagram
 
     loop For each eligible user
         BE->>Email: Send weekly summary
-        Email-->>User: "Your week: X applied, Y interviews"
+        Email-->>User: "Your week: X submitted, Y new matches"
     end
 
     Note over BE: High-Match Alert — Event-driven

@@ -83,7 +83,7 @@
 | --------- | ------------ | -------- |
 | LLM Provider (Anthropic) | Timeout/5xx | Fallback to OpenAI |
 | LLM Provider (both) | All providers down | Empty textarea, "AI unavailable" message |
-| Redis | Connection failure | Rate limits fail-open (WARN log), cache miss to Postgres |
+| Redis | Connection failure | Rate limits fallback to in-memory sliding window (WARN log), cache miss to Postgres |
 | Cloudflare R2 | Unavailable | Resume upload fails with retry message |
 | Email (Resend) | Delivery failure | Queue retry, log error |
 | PostgreSQL | Connection failure | 503 Service Unavailable |

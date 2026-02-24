@@ -101,7 +101,7 @@ erDiagram
         text user_id FK "references users"
         text job_id FK "references jobs"
         text resume_id FK "references resumes"
-        text status "enum: draft, applied"
+        text status "enum: draft, submitted"
         text cover_letter
         jsonb form_answers
         text generation_status "enum, default pending"
@@ -234,7 +234,7 @@ All primary keys are 32-character random hex strings. All timestamps are `TIMEST
 | `user_id` | TEXT | REFERENCES `users(id)` ON DELETE CASCADE | — | Applicant |
 | `job_id` | TEXT | REFERENCES `jobs(id)` | — | Target job |
 | `resume_id` | TEXT | REFERENCES `resumes(id)` | — | Attached resume (nullable) |
-| `status` | TEXT | | `'draft'` | One of: draft, applied |
+| `status` | TEXT | | `'draft'` | One of: draft, submitted |
 | `cover_letter` | TEXT | | — | Generated/edited cover letter text |
 | `form_answers` | JSONB | | — | Structured answers for ATS form fields |
 | `generation_status` | TEXT | | `'pending'` | One of: `pending`, `generating`, `completed`, `failed` |
@@ -319,7 +319,7 @@ All enums are stored as TEXT columns with application-level validation.
 | Job Source | `jobs.source` | `greenhouse`, `lever`, `ashby`, `remoteok` |
 | Resume Content Type | `resumes.content_type` | `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
 | Parse Status | `resumes.parse_status` | `pending`, `processing`, `completed`, `failed` |
-| Application Status | `applications.status` | `draft`, `applied` |
+| Application Status | `applications.status` | `draft`, `submitted` |
 | Generation Status | `applications.generation_status` | `pending`, `generating`, `completed`, `failed` |
 
 ---
@@ -472,7 +472,7 @@ Dashboard statistics for the current user.
 {
   "total_applications": 12,
   "drafts": 2,
-  "applied": 10,
+  "submitted": 10,
   "new_matches": 8,
   "credits_remaining": 3
 }
@@ -785,7 +785,8 @@ List the user's bookmarked jobs.
       "created_at": "2026-02-22T10:00:00Z"
     }
   ],
-  "next_cursor": "eyJzb3J0X2tleSI6..."
+  "next_cursor": "eyJzb3J0X2tleSI6...",
+  "total_count": 3
 }
 ```
 
@@ -837,7 +838,8 @@ List the user's applications with filters and pagination.
       "created_at": "2026-02-21T14:30:00Z"
     }
   ],
-  "next_cursor": "eyJzb3J0X2tleSI6..."
+  "next_cursor": "eyJzb3J0X2tleSI6...",
+  "total_count": 5
 }
 ```
 
@@ -850,7 +852,7 @@ Create a new draft application for a job.
 | **Auth** | Required |
 | **Request Body** | `{ "job_id": "j1o2b3i4d5...", "resume_id": "r1e2s3u4..." }` (`resume_id` optional) |
 | **Response** | `201` — Application object (status: `draft`) |
-| **Errors** | `404` `not_found` — job doesn't exist · `409` `duplicate_application` — already applied |
+| **Errors** | `404` `not_found` — job doesn't exist · `409` `duplicate_application` — application already exists for this job |
 
 #### `GET /v1/applications/{id}`
 
@@ -870,7 +872,7 @@ Get full application details including the job.
     "user_id": "a1b2c3d4...",
     "job_id": "j1o2b3i4d5...",
     "resume_id": "r1e2s3u4...",
-    "status": "applied",
+    "status": "submitted",
     "cover_letter": "Dear hiring manager...",
     "form_answers": null,
     "generation_status": "completed",
@@ -977,7 +979,8 @@ List the user's dismissed jobs.
       "created_at": "2026-02-22T10:00:00Z"
     }
   ],
-  "next_cursor": "eyJzb3J0X2tleSI6..."
+  "next_cursor": "eyJzb3J0X2tleSI6...",
+  "total_count": 12
 }
 ```
 
@@ -1080,7 +1083,7 @@ All list endpoints use **cursor-based pagination** (not offset-based) for stable
 
 | Param | Type | Default | Max | Description |
 | ------ | ---- | ------- | --- | ----------- |
-| `per_page` | integer | `20` | `100` | Number of items per page |
+| `per_page` | integer | `20` | `50` | Number of items per page |
 | `cursor` | string | — | — | Opaque cursor from a previous response's `next_cursor` |
 
 ### Response Shape
@@ -1200,9 +1203,9 @@ sequenceDiagram
     participant NextJS as Next.js (NextAuth)
     participant GoAPI as Go Backend
 
-    Browser->>NextJS: POST /auth/magic-link {email}
+    Browser->>NextJS: POST /v1/auth/magic-link {email}
     NextJS->>Browser: Magic link sent via email
-    Browser->>NextJS: GET /auth/verify?token=xyz
+    Browser->>NextJS: GET /v1/auth/verify?token=xyz
     NextJS->>NextJS: Validate token, create JWT
     NextJS->>Browser: Set session cookie (httpOnly, secure, sameSite)
     Browser->>NextJS: Subsequent requests with cookie

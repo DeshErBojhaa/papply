@@ -153,8 +153,8 @@ gantt
 - AI cover letter generation (async): Anthropic Sonnet 4.6 primary, OpenAI fallback
 - Application workspace (S14a generating, S14b review)
 - Cover letter editing: plain textarea, regenerate, copy
-- Submit flow: credit check → deduct → transition to submitted
-- Submitted confirmation (S15a) with next steps
+- Save draft flow: save → redirect to My Applications
+- "Mark as Submitted" on draft cards: credit check → deduct → transition to submitted
 - Credit system: 5 on signup, 1 per application, 402 on zero
 - Out-of-credits screen (S23) with alternatives
 - applications table migration
@@ -170,7 +170,7 @@ gantt
 **Scope**:
 
 - Application detail page (S15b): read-only view of submitted cover letter + job info
-- My Applications list (S16): simple list with Draft/Applied filter tabs
+- My Applications list (S16): simple list with Draft/Submitted filter tabs
 - Job dismissal ("Not Interested"): dismiss icon on job cards, undo toast
 - dismissed_jobs table migration
 - Optimistic UI with TanStack Query for dismissals

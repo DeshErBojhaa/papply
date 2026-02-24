@@ -41,12 +41,12 @@
 | -- | ---- | ---- |
 | CRD-01 | New users receive 5 credits on signup | Business |
 | CRD-02 | Each application submission costs 1 credit | Business |
-| CRD-03 | Credits are deducted on submit, NOT on draft creation | Business |
+| CRD-03 | Credit CHECK (gating) at "Generate Coverletter" time — users with 0 credits cannot create a draft or generate a cover letter, but can browse jobs. Credit DEDUCTION happens when the user clicks "Mark as Submitted" on a draft. | Business |
 | CRD-04 | Credit check + deduction MUST be atomic (transaction) | Technical |
 | CRD-05 | 0 credits → 402 response with "insufficient_credits" code | API |
-| CRD-06 | Credit balance shown on: dashboard, job detail, submitted confirmation | UX |
+| CRD-06 | Credit balance shown on: dashboard, job detail | UX |
 | CRD-07 | Warning toast at 1 credit remaining | UX |
-| CRD-08 | Out-of-credits screen shows: purchase CTA, save for later, alternatives | UX |
+| CRD-08 | Out-of-credits screen shows: purchase CTA, browse other jobs, alternatives | UX |
 
 ## 4. Job Ingestion Rules
 
@@ -93,10 +93,10 @@
 | -- | ---- | ---- |
 | APP-01 | No duplicate applications: unique (user_id, job_id) | Constraint |
 | APP-02 | Cover letter MUST be present before submission | Validation |
-| APP-03 | Only draft → applied transition is allowed | State machine |
+| APP-03 | Only draft → submitted transition is allowed | State machine |
 | APP-04 | 1 credit deducted on submit | Business |
-| APP-05 | Only two statuses: draft and applied. No post-submission tracking. | State machine |
-| APP-09 | Draft → applied transition logged to audit_log | Audit |
+| APP-05 | Only two statuses: draft and submitted. No post-submission tracking. | State machine |
+| APP-09 | Draft → submitted transition logged to audit_log | Audit |
 
 ## 7. AI / LLM Rules
 

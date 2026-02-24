@@ -119,13 +119,13 @@ sequenceDiagram
     participant BE as Go Backend
 
     User->>SI: Enter email
-    SI->>NA: POST /api/auth/magic-link
+    SI->>NA: POST /v1/auth/magic-link
     NA->>Email: Send magic link
     SI->>SI: Show "Check your email"
     Email-->>User: Magic link email
 
     alt Click within 10 min
-        User->>NA: GET /api/auth/verify?token=xxx
+        User->>NA: GET /v1/auth/verify?token=xxx
         NA->>NA: Validate token, create JWT session
         NA-->>User: Set session cookie
 
@@ -136,7 +136,7 @@ sequenceDiagram
         end
     else Link expired
         User->>SI: Click "Resend Email"
-        SI->>NA: POST /api/auth/magic-link (new link)
+        SI->>NA: POST /v1/auth/magic-link (new link)
     end
 ```
 
@@ -531,7 +531,7 @@ Filterable, searchable, sortable job list with match scores. The primary interfa
 - [ ] Default sort: Relevance (match score descending)
 - [ ] Sort options: Relevance, Newest, Highest match
 - [ ] Search: by title, company, keyword (full-text)
-- [ ] Filters: All Jobs, ≥80% Match, Remote, Location, Posted <7d, Saved
+- [ ] Filters: All Jobs, ≥80% Match, Remote, Location, Posted <7d
 - [ ] Pagination: Cursor-based (not offset)
 - [ ] Default page size: 20 jobs
 - [ ] Job cards show: company avatar, title, company · location, skill tags (✓/⚠), score (color-coded), time
@@ -737,7 +737,7 @@ AI generates personalized cover letters from job description + user profile + re
 
 #### F07: Acceptance Criteria
 
-- [ ] Triggered by "Start Application →" on job detail page
+- [ ] Triggered by "Generate Coverletter →" on job detail page
 - [ ] Creates draft application and starts async AI generation
 - [ ] Frontend polls for completion (2-second intervals, exponential backoff after 30s)
 - [ ] Generated cover letter: 250–350 words
@@ -754,7 +754,7 @@ AI generates personalized cover letters from job description + user profile + re
 ##### Scenario: Successful cover letter generation
 
 ```text
-Given a user clicks "Start Application" on a job detail page
+Given a user clicks "Generate Coverletter" on a job detail page
 When a draft application is created
   And the AI generation is queued
 Then the workspace shows a generating state (spinner + progress)
@@ -819,7 +819,7 @@ sequenceDiagram
     participant AI as AI Service
     participant DB as PostgreSQL
 
-    User->>UI: Click "Start Application"
+    User->>UI: Click "Generate Coverletter"
     UI->>BE: POST /v1/applications
     BE->>DB: Create application (status=draft)
     BE->>Queue: Enqueue cover letter generation
@@ -837,10 +837,8 @@ sequenceDiagram
 
     UI->>UI: Display editor with generated text
     User->>UI: Review / edit
-    User->>UI: Click "Submit Application"
-    UI->>BE: POST /v1/applications/:id/submit
-    BE->>DB: Deduct 1 credit, status=submitted
-    BE-->>UI: Redirect to confirmation
+    User->>UI: Click "Save Draft"
+    UI->>UI: Redirect to My Applications
 ```
 
 #### F07: Edge Cases
@@ -865,7 +863,7 @@ sequenceDiagram
 
 #### F08: Description
 
-Simple two-state application lifecycle: draft creation and submission with credit enforcement. Apply does not track post-submission status (interviews, offers, rejections are tracked by the ATS).
+Simple two-state application lifecycle: draft creation and submission with credit enforcement. Users generate cover letters, save drafts, then mark applications as submitted from My Applications after applying externally. Apply does not track post-submission status (interviews, offers, rejections are tracked by the ATS).
 
 #### F08: User Stories
 
@@ -874,11 +872,11 @@ Simple two-state application lifecycle: draft creation and submission with credi
 
 #### F08: Acceptance Criteria
 
-- [ ] Draft created when user clicks "Start Application"
+- [ ] Draft created when user clicks "Generate Coverletter"
 - [ ] Cover letter generated asynchronously (see F07)
-- [ ] Submit: validates cover letter present, deducts 1 credit, transitions to "applied"
+- [ ] Save draft redirects user to My Applications
+- [ ] "Mark as Submitted" on draft cards: validates cover letter present, deducts 1 credit, transitions to "submitted"
 - [ ] No duplicate applications: unique constraint on (`user_id`, `job_id`)
-- [ ] Submitted confirmation screen with next steps
 - [ ] Credits enforced atomically (check + decrement in single transaction)
 
 #### F08: Given/When/Then
@@ -888,22 +886,20 @@ Simple two-state application lifecycle: draft creation and submission with credi
 ```text
 Given a user has a draft application with a cover letter
   And they have ≥ 1 credit
-When they click "Submit Application"
+When they click "Mark as Submitted" on the draft card in My Applications
 Then 1 credit is deducted atomically
-  And the application status transitions to "applied"
-  And they see the submission confirmation screen
+  And the application status transitions to "submitted"
+  And the status badge updates to "Submitted" in the list
 ```
 
-##### Scenario: Submit with zero credits
+##### Scenario: Start application with zero credits
 
 ```text
-Given a user has a draft application
-  And they have 0 credits
-When they click "Submit Application"
+Given a user has 0 credits
+When they click "Generate Coverletter" on a job detail page
 Then they see the out-of-credits screen
-  And the options are: purchase credits, save job for later, browse other jobs
-  And no credit is deducted
-  And the application remains in "draft" status
+  And the options are: purchase credits, browse other jobs
+  And no draft is created and no cover letter is generated
 ```
 
 ##### Scenario: Duplicate application attempt
@@ -919,23 +915,23 @@ Then they are shown their existing application
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: User clicks "Start Application"
+    [*] --> Draft: User clicks "Generate Coverletter"
 
-    Draft --> Draft: Edit cover letter
-    Draft --> Applied: Submit (costs 1 credit)
+    Draft --> Draft: Edit cover letter / Save draft
+    Draft --> Submitted: Mark as Submitted (costs 1 credit)
 
-    Applied --> [*]
+    Submitted --> [*]
 ```
 
 #### F08: Business Rules
 
 | Rule | Detail |
 | ------ | -------- |
-| Credit cost | 1 credit on submit (draft → applied only) |
+| Credit cost | 1 credit on submit (draft → submitted only) |
 | Credit enforcement | Atomic: check + decrement in single Postgres transaction |
 | Cover letter required | Cannot submit without a cover letter |
 | No duplicates | Unique constraint: (`user_id`, `job_id`) |
-| Only statuses | `draft` (in-progress), `applied` (submitted) |
+| Only statuses | `draft` (in-progress), `submitted` (application sent) |
 | No post-submission tracking | Apply does not track interview stages, offers, or rejections |
 
 #### F08: Edge Cases
@@ -969,7 +965,8 @@ Users receive credits and spend them per application submission. New users get 5
 - [ ] 5 credits granted on account creation
 - [ ] 1 credit deducted per application submission (draft → submitted)
 - [ ] Credit balance shown: dashboard, job detail, submission confirmation
-- [ ] Out-of-credits screen: purchase CTA + save for later + browse other jobs
+- [ ] Credit gating: users with 0 credits cannot start applications (no draft, no cover letter generation) but can browse jobs
+- [ ] Out-of-credits screen: purchase CTA + browse other jobs
 - [ ] Warning toast at 1 credit remaining
 - [ ] Credit check + deduction atomic (Postgres transaction)
 - [ ] `GET /v1/users/me/credits` returns current balance
@@ -1178,9 +1175,9 @@ Simple list of all user applications showing drafts and submitted applications. 
 
 #### F11: Acceptance Criteria
 
-- [ ] List view showing all applications (drafts + applied)
-- [ ] Filter tabs: All, Drafts, Applied
-- [ ] Each row shows: company avatar, title, company, location, status badge (Draft/Applied), date
+- [ ] List view showing all applications (drafts + submitted)
+- [ ] Filter tabs: All, Drafts, Submitted
+- [ ] Each row shows: company avatar, title, company, location, status badge (Draft/Submitted), date
 - [ ] Click row → Application Detail page
 - [ ] Sorted by date (newest first)
 - [ ] Empty state: "No applications yet" with CTA to browse jobs
@@ -1190,10 +1187,10 @@ Simple list of all user applications showing drafts and submitted applications. 
 ##### Scenario: View applications
 
 ```text
-Given a user has 2 draft and 3 applied applications
+Given a user has 2 draft and 3 submitted applications
 When they navigate to My Applications
 Then they see all 5 applications in a list sorted by date
-  And each shows a status badge (Draft or Applied)
+  And each shows a status badge (Draft or Submitted)
   And clicking any row opens the application detail
 ```
 
@@ -1209,7 +1206,7 @@ Then only draft applications are shown
 
 | Rule | Detail |
 | ------ | -------- |
-| Statuses | Draft, Applied (only two statuses) |
+| Statuses | Draft, Submitted (only two statuses) |
 | Sort | Newest first (by created_at or submitted_at) |
 | No drag-and-drop | Status changes only via the submit action |
 
@@ -1239,7 +1236,7 @@ Read-only view of a submitted application showing the cover letter and job infor
 
 #### F12: Acceptance Criteria
 
-- [ ] Header: job title, company, location, time since applied, "Applied" badge
+- [ ] Header: job title, company, location, time since submitted, "Submitted" badge
 - [ ] Read-only submitted cover letter (full text, scrollable)
 - [ ] Sidebar: match score breakdown, source, location, employment type
 - [ ] Resume used shown in sidebar
@@ -1250,9 +1247,9 @@ Read-only view of a submitted application showing the cover letter and job infor
 ##### Scenario: View application detail
 
 ```text
-Given a user is viewing an applied application
+Given a user is viewing a submitted application
 When the page loads
-Then they see the job title, company, and "Applied" badge
+Then they see the job title, company, and "Submitted" badge
   And the submitted cover letter is shown read-only
   And the sidebar shows match breakdown and resume used
 ```
@@ -1262,7 +1259,7 @@ Then they see the job title, company, and "Applied" badge
 | Rule | Detail |
 | ------ | -------- |
 | Cover letter | Read-only after submission |
-| Status display | "Applied" badge only — no status updates |
+| Status display | "Submitted" badge only — no status updates |
 | No notes | Notes feature is not included |
 | No timeline | Timeline feature is not included |
 
