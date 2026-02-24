@@ -104,6 +104,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 .w-btn-ghost { background:transparent; color:var(--waccent); }
 .w-btn-danger { background:var(--wred-bg); color:var(--wred); border:1px solid var(--wred); }
 .w-btn-sm { padding:8px 16px; font-size:13px; }
+.w-btn-disabled { opacity:0.45; cursor:not-allowed; pointer-events:none; }
 .w-input { width:100%; padding:14px 18px; border-radius:10px; border:1px solid var(--wborder2); font-size:16px; color:var(--wtext); background:var(--wbg); font-family:var(--sans); }
 .w-label { font-size:15px; font-weight:600; color:var(--wtext); margin-bottom:8px; display:block; }
 .w-hint { font-size:13px; color:var(--wtext4); margin-top:6px; }
@@ -144,7 +145,8 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 .w-job-avatar { width:42px; height:42px; border-radius:8px; background:var(--wbg3); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:var(--wtext3); flex-shrink:0; }
 .w-job-body { flex:1; }
 .w-job-title { font-size:15px; font-weight:600; color:var(--wtext); }
-.w-job-company { font-size:13px; color:var(--wtext3); margin-bottom:6px; }
+.w-job-company { font-size:13px; color:var(--wtext3); margin-bottom:2px; }
+.w-job-salary { font-size:12px; color:var(--wgreen); font-weight:500; margin-bottom:6px; }
 .w-job-tags { display:flex; gap:5px; flex-wrap:wrap; }
 .w-job-right { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
 .w-job-time { font-size:10px; color:var(--wtext4); }
@@ -978,7 +980,6 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
   <a href="#saved-jobs">Saved</a>
   <a href="#job-detail">Detail</a>
   <a href="#application">Apply</a>
-  <a href="#submitted">Submitted</a>
   <a href="#app-detail">App Detail</a>
   <a href="#tracker">Tracker</a>
   <div class="nav-divider"></div>
@@ -1132,7 +1133,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
           <div class="arch-box-title">Cache + Queues + Limits</div>
           <div class="arch-box-items">
             Rate limiting (per-user, per-IP)<br>
-            Daily app limit counters<br>
+            Credit balance tracking<br>
             AI response cache (by hash)<br>
             Job feed cache (per user)<br>
             Token usage counters<br>
@@ -1435,7 +1436,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
           <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
           <div class="flow-content">
             <h4>Submit (Human Approval Required)</h4>
-            <p><code>POST /v1/applications/{id}/submit</code> → state machine validates: must be "draft" → transition to "submitted" → set <code>submitted_at</code> → increment daily counter in Redis → log audit event</p>
+            <p><code>POST /v1/applications/{id}/submit</code> → state machine validates: must be "draft" → transition to "submitted" → set <code>submitted_at</code> → deduct 1 credit (atomic) → log audit event</p>
           </div>
         </div>
         <div class="flow-step">
@@ -1449,7 +1450,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
           <div class="flow-connector"><div class="flow-dot"></div></div>
           <div class="flow-content">
             <h4>Status Tracking</h4>
-            <p>User updates status as they progress: submitted → interviewing → offer/rejected → accepted/declined. Each transition validated by state machine, logged as <code>application_event</code>. Visible in tracker board.</p>
+            <p>Apply does not track post-submission status (interviews, offers, rejections — the ATS tracks those). Only two states: <strong>draft</strong> (in-progress) and <strong>submitted</strong> (application sent). Transition logged as <code>application_event</code>.</p>
           </div>
         </div>
       </div>
@@ -1480,8 +1481,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
     <div class="journey-step"><div class="journey-num done">10</div><div class="journey-label">Job Feed</div><div class="journey-sub">Browse</div></div>
     <div class="journey-step"><div class="journey-num done">11</div><div class="journey-label">Job Detail</div><div class="journey-sub">Match info</div></div>
     <div class="journey-step"><div class="journey-num done">12</div><div class="journey-label">Apply</div><div class="journey-sub">AI generation</div></div>
-    <div class="journey-step"><div class="journey-num done">13</div><div class="journey-label">Review</div><div class="journey-sub">Edit + submit</div></div>
-    <div class="journey-step"><div class="journey-num done">14</div><div class="journey-label">Submitted</div><div class="journey-sub">Confirmation</div></div>
+    <div class="journey-step"><div class="journey-num done">13</div><div class="journey-label">Review</div><div class="journey-sub">Edit + save</div></div>
     <div class="journey-step"><div class="journey-num done">15</div><div class="journey-label">Tracker</div><div class="journey-sub">Board view</div></div>
     <div class="journey-step"><div class="journey-num done">16</div><div class="journey-label">Resumes</div><div class="journey-sub">Manage</div></div>
     <div class="journey-step"><div class="journey-num done">17</div><div class="journey-label">Profile</div><div class="journey-sub">Edit prefs</div></div>
@@ -1499,7 +1499,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
 
 <section class="section" id="landing">
-  <div class="section-step">STEP 1 OF 22</div>
+  <div class="section-step">STEP 1 OF 21</div>
   <div class="section-title">Landing Page</div>
   <div class="section-desc">First thing a new visitor sees. Clear value prop, feature highlights, and a single CTA.</div>
 
@@ -1543,7 +1543,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="signin">
-  <div class="section-step">STEP 2 OF 22</div>
+  <div class="section-step">STEP 2 OF 21</div>
   <div class="section-title">Sign In</div>
   <div class="section-desc">Email magic link as primary auth. Google and GitHub OAuth as optional alternatives.</div>
 
@@ -1579,7 +1579,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="verify">
-  <div class="section-step">STEP 3 OF 22</div>
+  <div class="section-step">STEP 3 OF 21</div>
   <div class="section-title">Check Your Email</div>
   <div class="section-desc">After requesting a magic link, user sees this confirmation page.</div>
 
@@ -1613,7 +1613,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
 
 <section class="section" id="onboard-step1">
-  <div class="section-step">STEP 4 OF 22</div>
+  <div class="section-step">STEP 4 OF 21</div>
   <div class="section-title">Onboarding — Basic Info</div>
   <div class="section-desc">Step 1 of onboarding: Name, region, and experience level selection.</div>
 
@@ -1642,7 +1642,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="onboard2">
-  <div class="section-step">STEP 5 OF 22</div>
+  <div class="section-step">STEP 5 OF 21</div>
   <div class="section-title">Onboarding — Target Roles</div>
   <div class="section-desc">Step 2: User selects preferred job titles from common options, plus freeform input. Multi-select with chips.</div>
 
@@ -1688,7 +1688,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="onboard3">
-  <div class="section-step">STEP 6 OF 22</div>
+  <div class="section-step">STEP 6 OF 21</div>
   <div class="section-title">Onboarding — Skills & Preferences</div>
   <div class="section-desc">Step 3: Tag-based skill input, remote preference, and employment type selection.</div>
 
@@ -1743,7 +1743,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="onboard-step4">
-  <div class="section-step">STEP 7 OF 22</div>
+  <div class="section-step">STEP 7 OF 21</div>
   <div class="section-title">Onboarding — Resume Upload</div>
   <div class="section-desc">Step 4 of onboarding: Upload resume for AI skill extraction and profile building.</div>
 
@@ -1780,7 +1780,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="upload-progress">
-  <div class="section-step">STEP 7B OF 22</div>
+  <div class="section-step">STEP 7B OF 21</div>
   <div class="section-title">Resume Upload Progress</div>
   <div class="section-desc">Three-state upload flow: (1) Drop zone → (2) Uploading with progress bar → (3) Parsing/extracting with AI indicator. Shows in onboarding Step 4 and Resumes page.</div>
 
@@ -1853,7 +1853,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="onboard-step5">
-  <div class="section-step">STEP 8 OF 22</div>
+  <div class="section-step">STEP 8 OF 21</div>
   <div class="section-title">Onboarding — AI Profile Review</div>
   <div class="section-desc">Step 5 of onboarding: AI analyzes resume and suggests profile refinements.</div>
 
@@ -1885,7 +1885,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="onboard-complete">
-  <div class="section-step">STEP 9 OF 22</div>
+  <div class="section-step">STEP 9 OF 21</div>
   <div class="section-title">Onboarding Complete</div>
   <div class="section-desc">Celebration screen shown after the user completes Step 5 of onboarding. Transitions them into the dashboard with clear expectations about what happens next.</div>
 
@@ -1932,7 +1932,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 
 
 <section class="section" id="dashboard">
-  <div class="section-step">STEP 10 OF 22</div>
+  <div class="section-step">STEP 10 OF 21</div>
   <div class="section-title">Dashboard</div>
   <div class="section-desc">Home screen after onboarding. Stats, top matches, quick actions.</div>
 
@@ -1951,7 +1951,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
             <div class="w-stats">
               <div class="w-stat"><div class="w-stat-val" style="color:var(--waccent)">12</div><div class="w-stat-label">New matches</div></div>
               <div class="w-stat"><div class="w-stat-val">3</div><div class="w-stat-label">Drafts pending</div></div>
-              <div class="w-stat"><div class="w-stat-val" style="color:var(--wgreen)">8</div><div class="w-stat-label">Applied</div></div>
+              <div class="w-stat"><div class="w-stat-val" style="color:var(--wgreen)">8</div><div class="w-stat-label">Submitted</div></div>
               <div class="w-stat"><div class="w-stat-val" style="color:var(--worange)">4</div><div class="w-stat-label">Credits remaining</div></div>
             </div>
             <div style="font-size:14px;font-weight:600;color:var(--wtext);margin-bottom:10px">Top Matches</div>
@@ -1981,7 +1981,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
             <div class="w-stats">
               <div class="w-stat"><div class="w-stat-val" style="color:var(--waccent)">0</div><div class="w-stat-label">Matches</div></div>
               <div class="w-stat"><div class="w-stat-val">0</div><div class="w-stat-label">Drafts</div></div>
-              <div class="w-stat"><div class="w-stat-val">0</div><div class="w-stat-label">Applied</div></div>
+              <div class="w-stat"><div class="w-stat-val">0</div><div class="w-stat-label">Submitted</div></div>
               <div class="w-stat"><div class="w-stat-val">5</div><div class="w-stat-label">Credits remaining</div></div>
             </div>
             <div style="text-align:center;padding:40px 20px;background:var(--wbg2);border:1px solid var(--wborder);border-radius:12px">
@@ -2008,7 +2008,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
             <div style="text-align:center;padding:60px 20px">
               <div style="font-size:40px;margin-bottom:12px">📝</div>
               <div style="font-size:16px;font-weight:600;color:var(--wtext);margin-bottom:6px">No applications yet</div>
-              <div style="font-size:13px;color:var(--wtext3);max-width:340px;margin:0 auto 20px;line-height:1.6">Start by browsing jobs and clicking "Start Application" on any job that catches your eye.</div>
+              <div style="font-size:13px;color:var(--wtext3);max-width:340px;margin:0 auto 20px;line-height:1.6">Start by browsing jobs and clicking "Generate Coverletter" on any job that catches your eye.</div>
               <div class="w-btn w-btn-primary">Browse Jobs →</div>
             </div>
           </div>
@@ -2080,7 +2080,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="job-feed">
-  <div class="section-step">STEP 11 OF 22</div>
+  <div class="section-step">STEP 11 OF 21</div>
   <div class="section-title">Job Feed</div>
   <div class="section-desc">Filterable list of discovered jobs, ranked by match score. Each card shows key signals at a glance.</div>
 
@@ -2117,7 +2117,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 <div class="w-filter">Posted &lt; 7d</div>
                 <div class="w-filter">🔖 Saved</div>
               </div>
-            <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">S</div><div class="w-job-body"><div class="w-job-title">Senior Backend Engineer</div><div class="w-job-company">Stripe · Remote EU</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-high">92%</span><span class="w-job-time">2h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">D</div><div class="w-job-body"><div class="w-job-title">Staff Platform Engineer</div><div class="w-job-company">Datadog · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-high">88%</span><span class="w-job-time">5h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">V</div><div class="w-job-body"><div class="w-job-title">Backend Engineer</div><div class="w-job-company">Vercel · Remote</div><div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">79%</span><span class="w-job-time">8h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">K</div><div class="w-job-body"><div class="w-job-title">Senior Software Engineer</div><div class="w-job-company">Klarna · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-orange">Java</span><span class="w-tag w-tag-muted">On-site</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">74%</span><span class="w-job-time">1d ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">N</div><div class="w-job-body"><div class="w-job-title">Infrastructure Engineer</div><div class="w-job-company">N26 · Berlin</div><div class="w-job-tags"><span class="w-tag w-tag-green">Terraform</span><span class="w-tag w-tag-green">AWS</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">71%</span><span class="w-job-time">1d ago</span></div></div></div>
+            <div class="w-card-box"><div class="w-job"><div class="w-job-avatar">S</div><div class="w-job-body"><div class="w-job-title">Senior Backend Engineer</div><div class="w-job-company">Stripe · Remote EU</div><div class="w-job-salary">€85k – €130k</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-high">92%</span><span class="w-job-time">2h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">D</div><div class="w-job-body"><div class="w-job-title">Staff Platform Engineer</div><div class="w-job-company">Datadog · Berlin</div><div class="w-job-salary">€95k – €145k</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-high">88%</span><span class="w-job-time">5h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">V</div><div class="w-job-body"><div class="w-job-title">Backend Engineer</div><div class="w-job-company">Vercel · Remote</div><div class="w-job-salary">$120k – $160k</div><div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">79%</span><span class="w-job-time">8h ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">K</div><div class="w-job-body"><div class="w-job-title">Senior Software Engineer</div><div class="w-job-company">Klarna · Berlin</div><div class="w-job-salary">€70k – €110k</div><div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-orange">Java</span><span class="w-tag w-tag-muted">On-site</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">74%</span><span class="w-job-time">1d ago</span></div></div></div><div class="w-card-box"><div class="w-job"><div class="w-job-avatar">N</div><div class="w-job-body"><div class="w-job-title">Infrastructure Engineer</div><div class="w-job-company">N26 · Berlin</div><div class="w-job-salary">€65k – €100k</div><div class="w-job-tags"><span class="w-tag w-tag-green">Terraform</span><span class="w-tag w-tag-green">AWS</span><span class="w-tag w-tag-muted">Hybrid</span></div></div><div class="w-job-right"><span class="w-score w-score-mid">71%</span><span class="w-job-time">1d ago</span></div></div></div>
           </div>
         </div>
       </div>
@@ -2126,7 +2126,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="saved-jobs">
-  <div class="section-step">STEP 12 OF 22</div>
+  <div class="section-step">STEP 12 OF 21</div>
   <div class="section-title">Saved Jobs</div>
   <div class="section-desc">Bookmarked jobs the user saved for later. Accessible via a "Saved" filter on the Job Feed, or from a dedicated sidebar item. Bookmark icon on each job card toggles save.</div>
 
@@ -2167,6 +2167,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 <div class="w-job-body">
                   <div class="w-job-title">Senior Backend Engineer</div>
                   <div class="w-job-company">Stripe · Remote EU</div>
+                  <div class="w-job-salary">€85k – €130k</div>
                   <div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">PostgreSQL</span><span class="w-tag w-tag-blue">Remote</span></div>
                 </div>
                 <div class="w-job-right">
@@ -2182,6 +2183,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 <div class="w-job-body">
                   <div class="w-job-title">Staff Platform Engineer</div>
                   <div class="w-job-company">Datadog · Berlin</div>
+                  <div class="w-job-salary">€95k – €145k</div>
                   <div class="w-job-tags"><span class="w-tag w-tag-green">Go</span><span class="w-tag w-tag-green">Docker</span><span class="w-tag w-tag-muted">Hybrid</span></div>
                 </div>
                 <div class="w-job-right">
@@ -2197,6 +2199,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                 <div class="w-job-body">
                   <div class="w-job-title">Backend Engineer</div>
                   <div class="w-job-company">Vercel · Remote</div>
+                  <div class="w-job-salary">$120k – $160k</div>
                   <div class="w-job-tags"><span class="w-tag w-tag-green">TypeScript</span><span class="w-tag w-tag-green">Node.js</span><span class="w-tag w-tag-blue">Remote</span></div>
                 </div>
                 <div class="w-job-right">
@@ -2217,9 +2220,9 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="job-detail">
-  <div class="section-step">STEP 13 OF 22</div>
+  <div class="section-step">STEP 13 OF 21</div>
   <div class="section-title">Job Detail + Match Insights</div>
-  <div class="section-desc">Full job description with structured match breakdown. Seven weighted signals explain why this job matches (or doesn't). Skills highlighted as matched, missing, or partial.</div>
+  <div class="section-desc">Full job description with structured match breakdown. Seven weighted signals explain why this job matches (or doesn't). Skills highlighted as matched, missing, or partial. "Generate Coverletter" button is disabled when the user has 0 credits.</div>
 
   <div class="wireframe-single">
     <div>
@@ -2285,8 +2288,8 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
                   </div>
                 </div>
                 <!-- CTA -->
-                <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Start Application →</div>
-                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">5 credits remaining</div>
+                <div class="w-btn w-btn-primary" style="width:100%;justify-content:center;padding:12px">Generate Coverletter →</div>
+                <div style="text-align:center;font-size:10px;color:var(--wtext4);margin-top:6px">5 credits remaining · requires ≥ 1 credit</div>
               </div>
             </div>
           </div>
@@ -2297,9 +2300,9 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
 </section>
 
 <section class="section" id="application">
-  <div class="section-step">STEP 14–15 OF 22</div>
+  <div class="section-step">STEP 14–15 OF 21</div>
   <div class="section-title">Application Workspace</div>
-  <div class="section-desc">Two states: AI generating the cover letter (loading skeleton + progress), and ready-for-review (editable textarea, regenerate, submit). Human-in-the-loop — nothing goes out without approval.</div>
+  <div class="section-desc">Two states: AI generating the cover letter (loading skeleton + progress), and ready-for-review (editable textarea, regenerate, save draft). Saving redirects to My Applications where the user can mark it as submitted after applying externally.</div>
 
   <!-- State 1: AI Generating -->
   <div class="wireframe-single">
@@ -2391,7 +2394,6 @@ Best regards,
 Ahmed Tamjid</div>
                 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
                   <div class="w-btn w-btn-secondary">Save Draft</div>
-                  <div class="w-btn w-btn-primary" style="background:#22c55e">Submit Application ✓</div>
                 </div>
               </div>
               <div class="w-col-side">
@@ -2419,44 +2421,8 @@ Ahmed Tamjid</div>
   </div>
 </section>
 
-<section class="section" id="submitted">
-  <div class="section-step">STEP 16 OF 22</div>
-  <div class="section-title">Application Submitted</div>
-  <div class="section-desc">Confirmation after user approves submission. Clear next steps and celebration moment.</div>
-
-  <div class="wireframe-single">
-    <div>
-      <div class="wireframe-label"><div class="dot light"></div> Light</div>
-      <div class="wf-light">
-        <div class="chrome"><div class="dots"><span></span><span></span><span></span></div><div class="url">apply.dev/dashboard/applications/app_xyz</div></div>
-        <div class="wf-body lt w-center" style="background:linear-gradient(180deg,#f0fdf4,#fff)">
-          <div class="w-card" style="text-align:center">
-            <div class="w-confirm-icon">🎉</div>
-            <div style="font-size:22px;font-weight:700;color:var(--wtext);margin-bottom:6px">Application Submitted!</div>
-            <div style="font-size:14px;color:var(--wtext2);margin-bottom:24px">Senior Backend Engineer at Stripe</div>
-            <div style="background:var(--wbg2);border:1px solid var(--wborder);border-radius:10px;padding:16px;text-align:left;margin-bottom:24px">
-              <div style="font-size:13px;font-weight:600;color:var(--wtext);margin-bottom:10px">What's next?</div>
-              <div style="font-size:12px;color:var(--wtext2);line-height:2">
-                <div>📋 Copy your cover letter and apply on <a href="#" style="color:var(--waccent)">Greenhouse ↗</a></div>
-                <div>📄 Download your resume to upload to the application</div>
-                <div>📝 View in My Applications anytime</div>
-                <div>🔔 We'll include this in your daily digest</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:10px;justify-content:center">
-              <div class="w-btn w-btn-primary">My Applications →</div>
-              <div class="w-btn w-btn-outline">Browse More Jobs</div>
-            </div>
-            <div style="font-size:12px;color:var(--wtext4);margin-top:16px">1 credit used, 4 remaining</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="section" id="app-detail">
-  <div class="section-step">STEP 17 OF 22</div>
+  <div class="section-step">STEP 16 OF 21</div>
   <div class="section-title">Application Detail (Post-Submit)</div>
   <div class="section-desc">Read-only view of a submitted application. Shows the submitted cover letter and job details for reference. Apply does not track post-submission status.</div>
 
@@ -2472,9 +2438,9 @@ Ahmed Tamjid</div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
               <div>
                 <div class="w-page-title">Senior Backend Engineer</div>
-                <div class="w-page-sub">Stripe · Remote EU · Applied 1d ago</div>
+                <div class="w-page-sub">Stripe · Remote EU · Submitted 1d ago</div>
               </div>
-              <span class="w-tag w-tag-green" style="font-size:11px">Applied</span>
+              <span class="w-tag w-tag-green" style="font-size:11px">Submitted</span>
             </div>
 
             <div class="w-cols">
@@ -2519,9 +2485,9 @@ Ahmed Tamjid</div>
 </section>
 
 <section class="section" id="tracker">
-  <div class="section-step">STEP 18 OF 22</div>
+  <div class="section-step">STEP 17 OF 21</div>
   <div class="section-title">My Applications</div>
-  <div class="section-desc">Simple list of all applications with filter tabs. Only two statuses: Draft and Applied. Apply does not track post-submission status — that's the ATS's job.</div>
+  <div class="section-desc">Simple list of all applications with filter tabs. Only two statuses: Draft and Submitted. After saving a draft, users apply externally then click "Mark as Submitted" here. Apply does not track post-submission status — that's the ATS's job.</div>
 
   <div class="wireframe-single">
     <div>
@@ -2537,7 +2503,7 @@ Ahmed Tamjid</div>
             <div class="w-filters" style="margin-bottom:16px">
               <div class="w-filter active">All</div>
               <div class="w-filter">Drafts</div>
-              <div class="w-filter">Applied</div>
+              <div class="w-filter">Submitted</div>
             </div>
             <div class="w-card-box">
               <div class="w-job">
@@ -2548,6 +2514,7 @@ Ahmed Tamjid</div>
                 </div>
                 <div class="w-job-right">
                   <span class="w-tag w-tag-orange" style="font-size:10px">Draft</span>
+                  <div class="w-btn w-btn-primary w-btn-sm" style="padding:5px 12px;font-size:11px">Mark as Submitted ✓</div>
                   <span class="w-job-time">2h ago</span>
                 </div>
               </div>
@@ -2560,7 +2527,7 @@ Ahmed Tamjid</div>
                   <div class="w-job-company">Stripe · Remote EU</div>
                 </div>
                 <div class="w-job-right">
-                  <span class="w-tag w-tag-green" style="font-size:10px">Applied</span>
+                  <span class="w-tag w-tag-green" style="font-size:10px">Submitted</span>
                   <span class="w-job-time">1d ago</span>
                 </div>
               </div>
@@ -2573,7 +2540,7 @@ Ahmed Tamjid</div>
                   <div class="w-job-company">Datadog · Berlin</div>
                 </div>
                 <div class="w-job-right">
-                  <span class="w-tag w-tag-green" style="font-size:10px">Applied</span>
+                  <span class="w-tag w-tag-green" style="font-size:10px">Submitted</span>
                   <span class="w-job-time">3d ago</span>
                 </div>
               </div>
@@ -2586,7 +2553,7 @@ Ahmed Tamjid</div>
                   <div class="w-job-company">Vercel · Remote</div>
                 </div>
                 <div class="w-job-right">
-                  <span class="w-tag w-tag-green" style="font-size:10px">Applied</span>
+                  <span class="w-tag w-tag-green" style="font-size:10px">Submitted</span>
                   <span class="w-job-time">5d ago</span>
                 </div>
               </div>
@@ -2599,7 +2566,7 @@ Ahmed Tamjid</div>
                   <div class="w-job-company">Klarna · Berlin</div>
                 </div>
                 <div class="w-job-right">
-                  <span class="w-tag w-tag-green" style="font-size:10px">Applied</span>
+                  <span class="w-tag w-tag-green" style="font-size:10px">Submitted</span>
                   <span class="w-job-time">1w ago</span>
                 </div>
               </div>
@@ -2617,7 +2584,7 @@ Ahmed Tamjid</div>
 
 
 <section class="section" id="resumes">
-  <div class="section-step">STEP 19 OF 22</div>
+  <div class="section-step">STEP 18 OF 21</div>
   <div class="section-title">Resume Manager</div>
   <div class="section-desc">Upload, label, and manage resumes. Set a primary resume for auto-selection. Shows extracted skills and usage count per resume.</div>
 
@@ -2686,7 +2653,7 @@ Ahmed Tamjid</div>
 </section>
 
 <section class="section" id="profile">
-  <div class="section-step">STEP 20 OF 22</div>
+  <div class="section-step">STEP 19 OF 21</div>
   <div class="section-title">Profile Editing</div>
   <div class="section-desc">Change skills, roles, preferences after onboarding. Updates trigger match recomputation.</div>
 
@@ -2733,7 +2700,7 @@ Ahmed Tamjid</div>
 </section>
 
 <section class="section" id="settings">
-  <div class="section-step">STEP 21 OF 22</div>
+  <div class="section-step">STEP 20 OF 21</div>
   <div class="section-title">Settings</div>
   <div class="section-desc">Notification preferences, account management, connected OAuth providers, data export (GDPR), and account deletion.</div>
 
@@ -2854,15 +2821,15 @@ Ahmed Tamjid</div>
             <div style="background:var(--worange-bg);border:1px solid var(--worange);border-radius:10px;padding:20px;text-align:center;margin-bottom:20px">
               <div style="font-size:28px;margin-bottom:8px">⏳</div>
               <div style="font-size:16px;font-weight:700;color:var(--worange);margin-bottom:4px">Out of credits</div>
-              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You're out of credits.<br>Buy more to apply now, or save this job for later.</div>
+              <div style="font-size:12px;color:var(--wtext2);margin-bottom:12px;line-height:1.6">You're out of credits.<br>Buy more to continue applying.</div>
               <div style="display:flex;gap:8px;justify-content:center">
-                <div class="w-btn w-btn-primary w-btn-sm">🔖 Save for Later</div>
+                <div class="w-btn w-btn-primary w-btn-sm">💳 Purchase Credits</div>
                 <div class="w-btn w-btn-outline w-btn-sm">Browse Other Jobs</div>
               </div>
             </div>
             <div style="font-size:12px;color:var(--wtext3);line-height:1.7">
               <strong style="color:var(--wtext)">While you wait, you can:</strong><br>
-              • Browse and save jobs for tomorrow<br>
+              • Browse other jobs<br>
               • Edit your profile to improve match scores<br>
               • Review and update existing draft applications<br>
               • Update your resume

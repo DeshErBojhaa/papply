@@ -12,7 +12,18 @@ Static context lives in scoped rule files — see `.cursor/rules/`.
 
 ## Active Decisions
 
+- **Application statuses**: `draft` (in-progress) and `submitted` (sent). NOT "applied." "Not interested" = dismissed jobs (separate table).
+- **Credit policy**: Credit CHECK (gating) at "Generate Coverletter" time. Users with 0 credits cannot generate a cover letter, but can browse jobs. Credit DEDUCTION at submit time. No daily cap.
+- **CTA label**: Job Detail page CTA is "Generate Coverletter" (not "Start Application"). Button disabled when credits < 1.
+- **Submit flow (v1)**: No in-app submission or "Application Submitted" confirmation page. User saves draft → redirected to My Applications → applies externally → clicks "Mark as Submitted" button on the draft card. Submit button deferred to browser extension (v2).
+- **Saved Jobs**: Strictly v2. No "Save for Later" CTAs in v1 flows.
+- **Auth paths**: All auth API endpoints use `/v1/auth/*` prefix.
+- **Rate-limit fallback**: In-memory sliding window when Redis is unavailable (not fail-open).
+- **Pagination**: Max page size is 50. All paginated responses include `total_count`.
+
 ## Lessons Learned
+
+- Product spec audit revealed 6 cross-document inconsistencies. Always verify terminology across all 8+ spec files when changing a concept (e.g., status names ripple through data models, API contracts, UI labels, business rules, Mermaid diagrams, and mockups).
 
 ## Open Threads
 

@@ -2,7 +2,7 @@
 
 **Status**: Draft  
 **Last Updated**: 2026-02-23  
-**Total Screens**: 22 primary + 5 supplementary states  
+**Total Screens**: 21 primary + 5 supplementary states  
 **Source**: [UI Blueprints](mockup.html)
 
 ---
@@ -37,10 +37,8 @@ flowchart TB
 
         S13 --> S14a[S14a: Application — Generating<br/>/dashboard/applications/:id]
         S14a --> S14b[S14b: Application — Review<br/>/dashboard/applications/:id]
-        S14b --> S15a[S15a: Submitted Confirmation<br/>/dashboard/applications/:id]
+        S14b -->|Save Draft| S16
 
-        S15a --> S16
-        S15a --> S11
         S16 --> S15b[S15b: Application Detail<br/>/dashboard/applications/:id]
         S15b --> S13
 
@@ -75,7 +73,6 @@ flowchart TB
 | S13 | Job Detail + Match Insights | `/dashboard/jobs/{job_id}` | Authenticated |
 | S14a | Application Workspace — Generating | `/dashboard/applications/{app_id}` | Authenticated |
 | S14b | Application Workspace — Review | `/dashboard/applications/{app_id}` | Authenticated |
-| S15a | Application Submitted Confirmation | `/dashboard/applications/{app_id}` | Authenticated |
 | S15b | Application Detail (Post-Submit) | `/dashboard/applications/{app_id}` | Authenticated |
 | S16 | My Applications (List) | `/dashboard/applications` | Authenticated |
 | S17 | Resume Manager | `/dashboard/resumes` | Authenticated |
@@ -655,7 +652,7 @@ graph TB
 | Header CTA | Button | "Browse Jobs →" |
 | Stat card 1 | Accent color | New matches (count) |
 | Stat card 2 | Neutral color | Drafts pending (count) |
-| Stat card 3 | Green | Applied (count) |
+| Stat card 3 | Green | Submitted (count) |
 | Stat card 4 | Yellow | Credits remaining (count) |
 | Section heading | Text | "Top Matches" |
 | Job card (×2) | Card | Company avatar · job title · company · location · skill tags · match score · time posted |
@@ -664,7 +661,7 @@ graph TB
 graph TB
     subgraph S10["S10: Dashboard"]
         Header["Good morning, {name}<br/>{N} credits remaining · Browse Jobs →"]
-        Stats["Stats Grid (4 cards)<br/>New matches · Drafts · Applied · Credits remaining"]
+        Stats["Stats Grid (4 cards)<br/>New matches · Drafts · Submitted · Credits remaining"]
         TopMatches["Top Matches<br/>Job Card 1 · Job Card 2"]
 
         Header --- Stats
@@ -721,7 +718,7 @@ graph TB
 | Search bar | Text input | Placeholder: "Search by title, company, or keyword…" |
 | Sort dropdown | Select | Relevance · Newest · Highest match |
 | Filter chips | Toggleable | All Jobs · ≥ 80% Match · Remote · {Location} · Posted < 7d |
-| Job card | Repeated | Company avatar · title · company · location · skill tags (✓ matched / ⚠ partial) · match score (color-coded) · time ago |
+| Job card | Repeated | Company avatar · title · company · location · salary range · skill tags (✓ matched / ⚠ partial) · match score (color-coded) · time ago |
 
 ```mermaid
 graph TB
@@ -730,7 +727,7 @@ graph TB
         Search["Search: title, company, keyword"]
         Sort["Sort: Relevance · Newest · Highest match"]
         Filters["Filters: All · ≥80% · Remote · Location · <7d"]
-        Cards["Job Cards (repeated)<br/>avatar · title · company · location<br/>skill tags · score · time"]
+        Cards["Job Cards (repeated)<br/>avatar · title · company · location · salary range<br/>skill tags · score · time"]
 
         Header --- Search
         Search --- Sort
@@ -761,8 +758,7 @@ graph TB
 
 | From | To |
 | ---- | -- |
-| S10: Dashboard | S12: Saved Jobs (via filter) |
-| — | S13: Job Detail |
+| S10: Dashboard | S13: Job Detail |
 
 ---
 
@@ -822,8 +818,8 @@ graph TB
 | --------- | ------- | -------------- |
 | Match Breakdown | Card | 7 match signals, each with ✓ / ⚠ / ✕ icon |
 | Skills Match | Card | Per-skill tags showing match status |
-| Apply CTA | Button | "Start Application →" |
-| Credit info | Text | Remaining credit count |
+| Apply CTA | Button | "Generate Coverletter →" (disabled when credits = 0) |
+| Credit info | Text | Remaining credit count + "requires ≥ 1 credit" |
 
 ```mermaid
 graph LR
@@ -839,7 +835,7 @@ graph LR
         subgraph Side["Sidebar"]
             Breakdown["Match Breakdown<br/>7 signals (✓/⚠/✕)"]
             SkillsMatch["Skills Match<br/>per-skill tags"]
-            CTA["Start Application →"]
+            CTA["Generate Coverletter →"]
             Credits["Credit count"]
         end
     end
@@ -858,13 +854,13 @@ graph LR
 | Action | Trigger | Result |
 | ------ | ------- | ------ |
 | Click "← Back to Jobs" | Link click | Navigate ← S11 (Job Feed) |
-| Click "Start Application →" | Button click | Navigate → S14a (Application Generating) |
+| Click "Generate Coverletter →" | Button click | Navigate → S14a (Application Generating) |
 
 #### S13: Navigation
 
 | From | To |
 | ---- | -- |
-| S11: Job Feed / S12: Saved Jobs | S14a: Application Workspace — Generating |
+| S11: Job Feed | S14a: Application Workspace — Generating |
 
 ---
 
@@ -926,7 +922,7 @@ graph LR
 
 ---
 
-### S14b: Application Workspace — Ready to Submit
+### S14b: Application Workspace — Ready for Review
 
 **Route**: `/dashboard/applications/{app_id}`  
 **Layout**: 2-column (main + sidebar)
@@ -940,8 +936,7 @@ graph LR
 | Cover letter header | Section header | "Cover Letter" |
 | Cover letter actions | Buttons | "⟳ Regenerate (Long / Short / Formal / Informal)" · "📋 Copy" |
 | Cover letter editor | Editable textarea | Full cover letter text (~300 words) |
-| Save action | Button | "Save Draft" |
-| Submit action | Button (green) | "Submit Application ✓" |
+| Save action | Button | "Save Draft" (redirects to My Applications) |
 
 #### S14b: Components — Sidebar
 
@@ -949,7 +944,7 @@ graph LR
 | --------- | ------- | -------------- |
 | Resume card | Card | Filename, badge, size + "Change resume" link |
 | Match card | Card | Score + breakdown |
-| Tip card | Info card | "💡 Tip: After submitting, you'll copy this cover letter to {Company}'s {ATS} form and upload your resume manually." |
+| Tip card | Info card | "💡 Tip: Copy this cover letter to {Company}'s {ATS} form and upload your resume manually. Then mark the application as submitted." |
 
 ```mermaid
 graph LR
@@ -958,12 +953,12 @@ graph LR
             Header["Application: {title}<br/>Draft — Ready for review"]
             CoverHeader["Cover Letter<br/>⟳ Regenerate (styles) · 📋 Copy"]
             Editor["Editable Textarea<br/>~300 words"]
-            Actions["Save Draft · Submit Application ✓"]
+            Actions["Save Draft"]
         end
         subgraph Side["Sidebar"]
             Resume["Resume Card<br/>Change resume"]
             Match["Match Card"]
-            Tip["💡 Tip: Copy cover letter<br/>to ATS form manually"]
+            Tip["💡 Tip: Copy cover letter<br/>to ATS form, then mark as submitted"]
         end
     end
 ```
@@ -983,65 +978,13 @@ graph LR
 | Click "⟳ Regenerate" | Button click + style select | Re-generate cover letter with selected style (long/short/formal/informal) |
 | Click "📋 Copy" | Button click | Copy cover letter to clipboard |
 | Click "Change resume" | Link click | Open resume selection |
-| Click "Save Draft" | Button click | Save current state as draft |
-| Click "Submit Application ✓" | Button click (green) | Submit application, navigate → S15a |
+| Click "Save Draft" | Button click | Save current state as draft, navigate → S16 (My Applications) |
 
 #### S14b: Navigation
 
 | From | To |
 | ---- | -- |
-| S14a: Generating / S13: Job Detail | S15a: Submitted Confirmation |
-
----
-
-### S15a: Application Submitted Confirmation
-
-**Route**: `/dashboard/applications/{app_id}`  
-**Layout**: Centered card on green gradient
-
-#### S15a: Components
-
-| Component | Element | Content / Spec |
-| --------- | ------- | -------------- |
-| Celebration icon | Emoji | 🎉 |
-| Heading | Title | "Application Submitted!" |
-| Subheading | Subtitle | "{title} at {company}" |
-| Next steps | Info box | Copy cover letter + apply on ATS · Download resume · Track in tracker · Daily digest mention |
-| CTA 1 | Button | "Go to Tracker →" |
-| CTA 2 | Link | "Browse More Jobs" |
-| Credit info | Text | "1 credit used, {N} remaining" |
-
-```mermaid
-graph TB
-    subgraph S15a["S15a: Submitted Confirmation"]
-        Icon["🎉"]
-        Heading["Application Submitted!"]
-        Sub["{title} at {company}"]
-        Steps["Next Steps<br/>1. Copy cover letter → apply on ATS<br/>2. Download resume<br/>3. Track in tracker<br/>4. Daily digest"]
-        Credit["1 credit used, {N} remaining"]
-        Actions["Go to Tracker → · Browse More Jobs"]
-
-        Icon --- Heading
-        Heading --- Sub
-        Sub --- Steps
-        Steps --- Credit
-        Credit --- Actions
-    end
-```
-
-#### S15a: Interactions
-
-| Action | Trigger | Result |
-| ------ | ------- | ------ |
-| Click "Go to Tracker →" | Button click | Navigate → S16 (Tracker) |
-| Click "Browse More Jobs" | Link click | Navigate → S11 (Job Feed) |
-
-#### S15a: Navigation
-
-| From | To |
-| ---- | -- |
-| S14b: Review | S16: Tracker |
-| — | S11: Job Feed |
+| S14a: Generating / S13: Job Detail | S16: My Applications |
 
 ---
 
@@ -1058,8 +1001,8 @@ graph TB
 | --------- | ------- | -------------- |
 | Back link | Link | "← Back to Applications" |
 | Header | Title | Job title + company · location |
-| Header meta | Status | "Applied {time}" |
-| Status tag | Badge | "Applied" (green) |
+| Header meta | Status | "Submitted {time}" |
+| Status tag | Badge | "Submitted" (green) |
 | Cover letter | Read-only, scrollable | Submitted cover letter text |
 
 #### S15b: Components — Sidebar
@@ -1089,7 +1032,7 @@ graph TB
 **Route**: `/dashboard/applications`  
 **Layout**: App shell with sidebar + main content (list)
 
-> Replaces the Kanban tracker. Apply tracks only `draft` and `applied` — no post-submission status tracking.
+> Replaces the Kanban tracker. Apply tracks only `draft` and `submitted` — no post-submission status tracking.
 
 #### S16: Components
 
@@ -1097,8 +1040,8 @@ graph TB
 | --------- | ------- | -------------- |
 | Header | Title | "My Applications" |
 | Header meta | Counts | "{N} total" |
-| Filter tabs | Segmented control | All (default) / Drafts / Applied |
-| Application row | Repeated card/row | Company avatar · title · company · location · status badge (Draft or Applied) · date |
+| Filter tabs | Segmented control | All (default) / Drafts / Submitted |
+| Application row | Repeated card/row | Company avatar · title · company · location · status badge (Draft or Submitted) · date · "Mark as Submitted ✓" button (on Draft cards only) |
 
 #### S16: States
 
@@ -1112,7 +1055,7 @@ graph TB
 
 | Rule | Detail |
 | ---- | ------ |
-| Statuses | Draft, Applied |
+| Statuses | Draft, Submitted |
 | Sort | By date (newest first) |
 
 #### S16: Interactions
@@ -1120,6 +1063,7 @@ graph TB
 | Action | Trigger | Result |
 | ------ | ------- | ------ |
 | Click application row | Row click | Navigate → S15b (Application Detail) |
+| Click "Mark as Submitted ✓" | Button click (on Draft card) | Deduct 1 credit, transition status to Submitted |
 | Toggle filter tab | Tab click | Filter list by status |
 
 #### S16: Navigation
@@ -1452,21 +1396,21 @@ Skeleton placeholders shown while data is being fetched. Shimmer animation on al
 | Banner | Warning (orange) | Icon ⏳ |
 | Heading | Title | "Out of credits" |
 | Message | Body text | Explanation of credit exhaustion |
-| CTA 1 | Button | "🔖 Save for Later" |
+| CTA 1 | Button | "💳 Purchase Credits" |
 | CTA 2 | Link | "Browse Other Jobs" |
-| Alternative actions | Text list | Browse/save jobs · Edit profile · Review drafts · Update resume |
+| Alternative actions | Text list | Browse other jobs · Edit profile · Review drafts · Update resume |
 
 #### S23: Business Rules
 
 | Rule | Detail |
 | ---- | ------ |
-| Credit system | Credits are purchased/earned (not daily reset). Free Plan also has a daily application cap of 2/day that resets at midnight UTC. |
+| Credit system | 5 credits on signup, 1 credit per application. No daily cap — credits are the sole constraint. Users with 0 credits cannot start applications but can browse jobs. |
 
 #### S23: Interactions
 
 | Action | Trigger | Result |
 | ------ | ------- | ------ |
-| Click "🔖 Save for Later" | Button click | Save job to bookmarks |
+| Click "💳 Purchase Credits" | Button click | Navigate to credit purchase flow |
 | Click "Browse Other Jobs" | Link click | Navigate → S11 (Job Feed) |
 
 ---
