@@ -1,0 +1,59 @@
+---
+description: Conventions and structure for design documentation in docs/
+globs: docs/**
+---
+
+# Design Docs Context
+
+## Ignored Directories
+
+- **`docs/01-discovery/`** — Obsolete. Do not read, reference, or modify files in this directory.
+
+## Directory Structure
+
+```md
+docs/
+├── README.md                          # Master TOC
+├── 01-discovery/                      # ⛔ OBSOLETE — ignore entirely
+├── 02-product_spec/                   # Product specification
+│   ├── 01-product-overview.md
+│   ├── 02-user-journeys.md
+│   ├── 03-screen-inventory.md
+│   ├── 04-feature-specifications.md
+│   ├── 05-data-models-and-api.md
+│   ├── 06-business-rules-and-constraints.md
+│   ├── 07-non-functional-requirements.md
+│   └── 08-phased-delivery.md
+├── 03-tech_design/                    # Architecture blueprints
+│   ├── overview.md                    # System-level: how pieces connect
+│   ├── backend/
+│   │   ├── architecture.md            # Service boundaries, layers, patterns
+│   │   ├── data-model.md              # Schema, entities, relationships
+│   │   ├── api.md                     # Endpoints, contracts, auth flow
+│   │   ├── ingestion.md
+│   │   ├── matching.md
+│   │   └── ai-integration.md
+│   └── frontend/
+│       ├── architecture.md            # App structure, state, routing
+│       └── extension.md               # Browser extension, ATS detection
+├── 04-plans/                          # Phased delivery → GitHub Projects
+│   └── phases.md
+└── 05-api/                            # OpenAPI specs / formal contracts
+```
+
+## Flow
+
+`02-product_spec/` → `03-tech_design/` → `04-plans/` → GitHub Issues
+
+## Document Conventions
+
+- **Design docs**: Problem statement first, Mermaid diagrams, open questions at bottom, status: `draft` → `review` → `final`
+- **Each directory has a README.md** with anchor links to its contents
+
+## Writing Standards
+
+- Self-descriptive naming — no ambiguous abbreviations
+- Max 350 lines/file — break into modules if growing
+- Mermaid for diagrams (sequence, flowchart, ER)
+- Cross-reference related docs with relative links
+- Keep open questions visible at the bottom of each doc
