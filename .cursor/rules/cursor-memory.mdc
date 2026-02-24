@@ -1,0 +1,26 @@
+---
+description: Always read and update CURSOR.md — the persistent memory file for this project.
+alwaysApply: true
+---
+
+# Persistent Memory — CURSOR.md
+
+The file `CURSOR.md` at the repository root is the AI's **dynamic journal** — current state, decisions, lessons, open threads.
+
+Static domain knowledge lives in **scoped rule files** that auto-attach by file path:
+
+- `design-docs.mdc` → loaded when editing `docs/**`
+- `backend-patterns.mdc` → loaded when editing `internal/**` or `cmd/**`
+- `git-pr-workflow.mdc` → always loaded (PR automation)
+
+## Rules
+
+1. **Always read `CURSOR.md`** at the start of every conversation to restore context.
+2. **Always update `CURSOR.md`** when meaningful context is gained:
+   - New decisions or clarifications → `Active Decisions`
+   - Gotchas or insights → `Lessons Learned`
+   - Unfinished work or pending questions → `Open Threads`
+   - Branch or focus changes → `Current State`
+3. **Do NOT update** only if the user explicitly says not to.
+4. **Keep it under ~60 lines.** If a section grows too large, extract stable knowledge into the appropriate scoped rule file and remove it from CURSOR.md.
+5. Full project standards are in `CLAUDE.md` — don't duplicate them here.

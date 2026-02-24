@@ -1,0 +1,73 @@
+---
+description: Go backend patterns, POC architecture reference, and build commands for the apply codebase.
+globs: internal/**, cmd/**
+---
+
+# Backend Patterns
+
+## POC Architecture (Reference)
+
+Two binaries sharing a Postgres-backed data layer:
+
+- `cmd/api` — HTTP server (stdlib ServeMux, Go 1.22+ routing)
+- `cmd/worker` — Ingestion worker
+
+### Key Patterns
+
+- **Layered services**: `httpapi` → `{domain}/service` → `db/Store` → raw SQL
+- **Functional options** for DI: `WithStore()`, `WithServices()`
+- **Inline migrations**: `db.Migrate()` with `CREATE TABLE IF NOT EXISTS`
+- **Source connectors**: `internal/sources/{remoteok,greenhouse,lever,ashby,linkedin,indeed}` implementing `ingest.Source`
+- **Compliance gate**: source allowlist via `compliance.Service` before fetching
+- **Config**: env vars only via `config.Load()`
+- **IDs**: 32-char random hex
+- **DB**: Postgres + pgx
+
+## Code Standards
+
+**Philosophy:** LLM + human readable. Clarity > cleverness.
+
+### Naming (Critical)
+
+Self-descriptive, instantly clear. No abbreviations except universal (API, URL, ID):
+
+- Functions: `fetchUserConversationHistory` not `getHistory`
+- Variables: `userMessage` not `msg`
+- APIs: `/api/sessions/reset` not `/api/reset`
+- JSON keys: `estimatedTokens` not `tokens`
+
+### Structure
+
+- Early returns over nested ifs
+- Single responsibility per function
+- Explicit types — no `any` unless required
+- Max 350 lines/file — break into modules
+
+### Practices
+
+- Match existing patterns unless improvement is significant
+- Minimal PR scope — don't refactor unrelated code
+- Build after implementation to verify
+- Comment intentional design tradeoffs
+
+## Build & Test
+
+```bash
+make build          # Build all packages
+make test           # Run all tests (-count=1 -shuffle=on)
+make lint           # Run golangci-lint v2
+make ci             # lint + test + build
+
+# Single test
+go test -count=1 -run TestFunctionName ./internal/package/...
+
+# Skip DB tests (require Docker/testcontainers)
+go test -count=1 -shuffle=on -short $(go list ./... | grep -v /internal/db)
+```
+
+## Testing Standards
+
+- High coverage expected
+- No trivial/meaningless tests
+- Test edge cases, error paths, not just happy path
+- Do NOT refactor or rewrite POC code unless explicitly asked
