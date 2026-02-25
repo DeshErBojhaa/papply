@@ -802,7 +802,7 @@ Then the request is rejected with 403 or 404
 | Primary provider | Claude (Sonnet), max 800 tokens |
 | Fallback provider | GPT-4o-mini |
 | Cache | Redis, keyed by hash of (job + profile + resume) input |
-| Credit cost | 1 credit on *submit*, not on generation |
+| Credit cost | 1 credit on *generation*, not on submit |
 | Retry policy | 3 retries, exponential backoff (1s → 2s → 4s) |
 | Regenerate styles | Long, Short, Formal, Informal |
 | Prompt template | `cover_letter.tmpl` — emphasizes authenticity, no buzzwords, specific examples |
@@ -875,20 +875,18 @@ Simple two-state application lifecycle: draft creation and submission with credi
 - [ ] Draft created when user clicks "Generate Coverletter"
 - [ ] Cover letter generated asynchronously (see F07)
 - [ ] Save draft redirects user to My Applications
-- [ ] "Mark as Submitted" on draft cards: validates cover letter present, deducts 1 credit, transitions to "submitted"
+- [ ] "Mark as Submitted" on draft cards: validates cover letter present, transitions to "submitted"
 - [ ] No duplicate applications: unique constraint on (`user_id`, `job_id`)
 - [ ] Credits enforced atomically (check + decrement in single transaction)
 
 #### F08: Given/When/Then
 
-##### Scenario: Submit application with credits
+##### Scenario: Submit application
 
 ```text
 Given a user has a draft application with a cover letter
-  And they have ≥ 1 credit
 When they click "Mark as Submitted" on the draft card in My Applications
-Then 1 credit is deducted atomically
-  And the application status transitions to "submitted"
+Then the application status transitions to "submitted"
   And the status badge updates to "Submitted" in the list
 ```
 
@@ -915,10 +913,10 @@ Then they are shown their existing application
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: User clicks "Generate Coverletter"
+    [*] --> Draft: User clicks "Generate Coverletter" (costs 1 credit)
 
     Draft --> Draft: Edit cover letter / Save draft
-    Draft --> Submitted: Mark as Submitted (costs 1 credit)
+    Draft --> Submitted: Mark as Submitted
 
     Submitted --> [*]
 ```
@@ -927,7 +925,7 @@ stateDiagram-v2
 
 | Rule | Detail |
 | ------ | -------- |
-| Credit cost | 1 credit on submit (draft → submitted only) |
+| Credit cost | 1 credit on cover letter generation (not on submit) |
 | Credit enforcement | Atomic: check + decrement in single Postgres transaction |
 | Cover letter required | Cannot submit without a cover letter |
 | No duplicates | Unique constraint: (`user_id`, `job_id`) |
@@ -936,7 +934,7 @@ stateDiagram-v2
 
 #### F08: Edge Cases
 
-- User submits, then the credit deduction fails (DB error) → transaction rolls back; application stays in draft; error toast shown
+- Credit deduction fails during generation (DB error) → transaction rolls back; no draft created; error toast shown
 - User starts application for an expired/inactive job → allowed (job was valid when they started)
 - Concurrent submit attempts (double-click) → unique constraint prevents duplicate; second request returns existing application
 
@@ -952,7 +950,7 @@ stateDiagram-v2
 
 #### F09: Description
 
-Users receive credits and spend them per application submission. New users get 5 credits on signup. Credits are purchased (monetization) and enforced atomically.
+Users receive credits and spend them per cover letter generation. New users get 5 credits on signup. Credits are purchased (monetization) and enforced atomically.
 
 #### F09: User Stories
 
@@ -963,7 +961,7 @@ Users receive credits and spend them per application submission. New users get 5
 #### F09: Acceptance Criteria
 
 - [ ] 5 credits granted on account creation
-- [ ] 1 credit deducted per application submission (draft → submitted)
+- [ ] 1 credit deducted per cover letter generation (at "Generate Coverletter" time)
 - [ ] Credit balance shown: dashboard, job detail, submission confirmation
 - [ ] Credit gating: users with 0 credits cannot start applications (no draft, no cover letter generation) but can browse jobs
 - [ ] Out-of-credits screen: purchase CTA + browse other jobs
@@ -982,33 +980,34 @@ When their user record is created
 Then 5 credits are added to their balance
 ```
 
-##### Scenario: Successful application submission
+##### Scenario: Successful cover letter generation
 
 ```text
 Given a user has 3 credits
-When they submit an application
+When they click "Generate Coverletter" on a job detail page
 Then 1 credit is deducted atomically
   And their balance becomes 2
-  And the confirmation screen shows "2 credits remaining"
+  And a draft application is created with AI cover letter generation
 ```
 
 ##### Scenario: Last credit warning
 
 ```text
 Given a user has 1 credit remaining
-When they submit an application successfully
-Then a warning toast appears: "You have 0 credits remaining"
-  And the out-of-credits prompt appears on next application attempt
+When they click "Generate Coverletter" on a job detail page
+Then 1 credit is deducted and cover letter generation begins
+  And a warning toast appears: "You have 0 credits remaining"
+  And the out-of-credits prompt appears on next generation attempt
 ```
 
 ##### Scenario: Zero credits
 
 ```text
 Given a user has 0 credits
-When they attempt to submit an application
+When they click "Generate Coverletter" on a job detail page
 Then the API returns 402 with error code "insufficient_credits"
   And the frontend shows the out-of-credits screen
-  And the application remains in draft status
+  And no draft is created and no cover letter is generated
 ```
 
 #### F09: Business Rules
@@ -1016,7 +1015,7 @@ Then the API returns 402 with error code "insufficient_credits"
 | Rule | Detail |
 | ------ | -------- |
 | Signup bonus | 5 credits |
-| Cost per application | 1 credit (on submit, not on draft or generation) |
+| Cost per application | 1 credit (on cover letter generation, not on submit) |
 | Credit reset | Credits do NOT reset — they are purchased/earned |
 | Enforcement | Atomic check + decrement in Postgres transaction |
 | API response (zero credits) | HTTP 402, error code: `insufficient_credits` |
@@ -1045,7 +1044,7 @@ Then the API returns 402 with error code "insufficient_credits"
 #### F09: Dependencies
 
 - PostgreSQL (credit balance in users table or separate credits table)
-- Application pipeline (F08 — credit deduction on submit)
+- Application pipeline (F08 — credit deduction on generation)
 
 ---
 
