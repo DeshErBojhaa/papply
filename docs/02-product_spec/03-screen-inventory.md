@@ -1063,7 +1063,7 @@ graph LR
 | Action | Trigger | Result |
 | ------ | ------- | ------ |
 | Click application row | Row click | Navigate → S15b (Application Detail) |
-| Click "Mark as Submitted ✓" | Button click (on Draft card) | Deduct 1 credit, transition status to Submitted |
+| Click "Mark as Submitted ✓" | Button click (on Draft card) | Transition status to Submitted (credit already deducted at generation) |
 | Toggle filter tab | Tab click | Filter list by status |
 
 #### S16: Navigation

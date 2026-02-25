@@ -154,7 +154,7 @@ gantt
 - Application workspace (S14a generating, S14b review)
 - Cover letter editing: plain textarea, regenerate, copy
 - Save draft flow: save → redirect to My Applications
-- "Mark as Submitted" on draft cards: credit check → deduct → transition to submitted
+- "Mark as Submitted" on draft cards: transition to submitted (credit deducted at generation time)
 - Credit system: 5 on signup, 1 per application, 402 on zero
 - Out-of-credits screen (S23) with alternatives
 - applications table migration

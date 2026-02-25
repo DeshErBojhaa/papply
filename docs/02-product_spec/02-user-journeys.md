@@ -355,6 +355,7 @@ sequenceDiagram
     Detail->>BE: POST /v1/applications (creates draft)
 
     alt Credits available
+        BE->>BE: Deduct 1 credit
         BE->>AI: Queue cover letter generation
         BE-->>WS: Redirect to workspace (generating state)
         AI-->>BE: Cover letter ready
@@ -368,7 +369,7 @@ sequenceDiagram
         Note over Apps: User applies externally, then clicks "Mark as Submitted"
         User->>Apps: Click "Mark as Submitted"
         Apps->>BE: POST /v1/applications/:id/submit
-        BE->>BE: Deduct 1 credit, set status=submitted
+        BE->>BE: Set status=submitted
     else No credits
         BE-->>User: Out of credits screen
     end
@@ -433,10 +434,10 @@ Apply does **not** track detailed application status (interviews, offers, reject
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: User clicks "Generate Coverletter"
+    [*] --> Draft: User clicks "Generate Coverletter" (costs 1 credit)
 
     Draft --> Draft: Edit cover letter
-    Draft --> Submitted: Mark as Submitted (costs 1 credit)
+    Draft --> Submitted: Mark as Submitted
 
     Submitted --> [*]
 ```
@@ -496,7 +497,7 @@ flowchart TD
 
 | Rule | Detail |
 | ---- | ------ |
-| Credit cost | 1 credit deducted on submit (not on draft creation) |
+| Credit cost | 1 credit deducted on cover letter generation (not on submit) |
 | Cover letter required | Cannot submit without a cover letter |
 | No duplicates | Unique constraint on (user_id, job_id) |
 | Transition guard | Only `draft` → `submitted` is allowed |
@@ -659,7 +660,7 @@ flowchart TD
 | Rule | Detail |
 | ---- | ------ |
 | Initial credits | 5 on signup |
-| Cost per application | 1 credit on submit |
+| Cost per application | 1 credit on cover letter generation |
 | Zero credits behavior | Block application start (no draft, no cover letter generation), show purchase CTA + alternatives. User can still browse jobs. |
 
 ### 8.2 AI Service Unavailable

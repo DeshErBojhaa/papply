@@ -40,8 +40,8 @@
 | ID | Rule | Type |
 | -- | ---- | ---- |
 | CRD-01 | New users receive 5 credits on signup | Business |
-| CRD-02 | Each application submission costs 1 credit | Business |
-| CRD-03 | Credit CHECK (gating) at "Generate Coverletter" time — users with 0 credits cannot create a draft or generate a cover letter, but can browse jobs. Credit DEDUCTION happens when the user clicks "Mark as Submitted" on a draft. | Business |
+| CRD-02 | Each cover letter generation costs 1 credit | Business |
+| CRD-03 | Credit CHECK and DEDUCTION both happen at "Generate Coverletter" time — users with 0 credits cannot create a draft or generate a cover letter, but can browse jobs. Submitting (marking as submitted) does not cost a credit. | Business |
 | CRD-04 | Credit check + deduction MUST be atomic (transaction) | Technical |
 | CRD-05 | 0 credits → 402 response with "insufficient_credits" code | API |
 | CRD-06 | Credit balance shown on: dashboard, job detail | UX |
@@ -94,7 +94,7 @@
 | APP-01 | No duplicate applications: unique (user_id, job_id) | Constraint |
 | APP-02 | Cover letter MUST be present before submission | Validation |
 | APP-03 | Only draft → submitted transition is allowed | State machine |
-| APP-04 | 1 credit deducted on submit | Business |
+| APP-04 | 1 credit deducted on cover letter generation (not on submit) | Business |
 | APP-05 | Only two statuses: draft and submitted. No post-submission tracking. | State machine |
 | APP-09 | Draft → submitted transition logged to audit_log | Audit |
 

@@ -898,14 +898,14 @@ Update an application's cover letter.
 
 #### `POST /v1/applications/{id}/submit`
 
-Submit an application. Deducts one credit from the user's balance.
+Submit an application. Transitions status from draft to submitted. Credit was already deducted at cover letter generation time.
 
 | | |
 | -- | -- |
 | **Auth** | Required |
 | **Path Params** | `id` — Application ID |
 | **Response** | `200` |
-| **Errors** | `402` `insufficient_credits` — no credits remaining · `404` `not_found` |
+| **Errors** | `404` `not_found` · `409` `invalid_transition` — not in draft status |
 
 ```json
 {
@@ -1150,7 +1150,7 @@ All error responses follow a consistent JSON envelope.
 | `400` | `invalid_request` | Malformed request (bad JSON, missing params) |
 | `401` | `unauthorized` | No session cookie or invalid JWT |
 | `401` | `session_expired` | JWT has expired |
-| `402` | `insufficient_credits` | User has no credits remaining (on submit) |
+| `402` | `insufficient_credits` | User has no credits remaining (on cover letter generation) |
 | `403` | `forbidden` | User lacks permission for this resource |
 | `403` | `onboarding_required` | User hasn't completed onboarding |
 | `404` | `not_found` | Resource does not exist or doesn't belong to user |

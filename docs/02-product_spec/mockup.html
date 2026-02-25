@@ -1436,7 +1436,7 @@ body { background:var(--bg); color:var(--text); font-family:var(--sans); line-he
           <div class="flow-connector"><div class="flow-dot green"></div><div class="flow-line"></div></div>
           <div class="flow-content">
             <h4>Submit (Human Approval Required)</h4>
-            <p><code>POST /v1/applications/{id}/submit</code> → state machine validates: must be "draft" → transition to "submitted" → set <code>submitted_at</code> → deduct 1 credit (atomic) → log audit event</p>
+            <p><code>POST /v1/applications/{id}/submit</code> → state machine validates: must be "draft" → transition to "submitted" → set <code>submitted_at</code> → log audit event (credit already deducted at cover letter generation)</p>
           </div>
         </div>
         <div class="flow-step">
