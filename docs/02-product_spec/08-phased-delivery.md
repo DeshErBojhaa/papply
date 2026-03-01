@@ -53,7 +53,7 @@ gantt
 - Health check endpoints: GET /healthz, GET /readyz
 - Makefile: build, test, lint, ci targets
 - Docker Compose for local development
-- Fly.io deployment configuration
+- Fly.io deployment configuration (backend), Vercel deployment (frontend), Neon database setup
 
 **Deliverable**: Empty application that builds, tests, deploys, and responds to health checks.
 
@@ -257,4 +257,4 @@ graph LR
 - [ ] Mobile responsive (where applicable)
 - [ ] No regressions in existing features
 - [ ] Documentation updated
-- [ ] Deployed to staging (Fly.io)
+- [ ] Deployed to staging (backend: Fly.io, frontend: Vercel)

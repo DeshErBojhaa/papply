@@ -53,7 +53,7 @@ All product and technical decisions made during discovery, for quick reference.
 | LLM provider | Multi-provider (Anthropic + OpenAI), abstracted behind interface |
 | Matching strategy | Structured rules for v1; add vector similarity later |
 | Frontend | Next.js 14+ (App Router) + shadcn/ui + Tailwind |
-| Deployment | Fly.io free tier (Go API + Postgres + Redis), migrate if costs grow |
+| Deployment | Fly.io (Go API, Frankfurt), Vercel (frontend), Neon (Postgres), Upstash (Redis) |
 | GDPR | Light touch: encrypt PII, support data deletion |
 | Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
@@ -372,7 +372,7 @@ sequenceDiagram
 |-------|------|----------------|
 | Logging | Go `slog` (structured JSON) | Every request: method, path, status, duration, user_id, request_id |
 | Error tracking | Sentry (free tier) | Frontend: unhandled exceptions, component errors. Backend: panics, critical service errors. |
-| Infrastructure metrics | Fly.io built-in | CPU, memory, request count, response times |
+| Infrastructure metrics | Fly.io built-in (backend) + Vercel Analytics (frontend) | CPU, memory, request count, response times, Web Vitals |
 | Business metrics | Postgres tables | Daily application count, AI generation count, ingestion success/failure, match computation duration |
 
 **Alerting thresholds** (to be configured):
@@ -384,7 +384,7 @@ sequenceDiagram
 ### 7.3 Security & GDPR
 
 **Security measures**:
-- TLS everywhere (Fly.io SSL termination)
+- TLS everywhere (Fly.io for API, Vercel for frontend, Neon for DB connections)
 - Postgres column-level encryption for email; R2 server-side encryption
 - Parameterized queries via pgx (no string interpolation)
 - Next.js default escaping + CSP headers for XSS prevention
@@ -413,16 +413,21 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    subgraph FlyIO["Fly.io (Frankfurt)"]
-        GO["Go Backend\n(free shared VM, 256MB)\nAPI + Workers"]
-        NX["Next.js Frontend\n(free shared VM, 256MB)\nApp Router + SSR"]
-        PG["Fly Postgres\n(free tier, 256MB, 1GB disk)"]
+    subgraph Vercel["Vercel"]
+        NX["Next.js Frontend\n(edge CDN, SSR)\nPreview deploys on PRs"]
     end
 
-    UP["Upstash Redis\n(free tier, 10K cmd/day)"]
+    subgraph FlyIO["Fly.io (Frankfurt)"]
+        GO["Go Backend\n(free shared VM, 256MB)\nAPI + Workers"]
+    end
+
+    subgraph DataStores["Data Stores"]
+        PG["Neon Postgres\n(Frankfurt, 0.5GB free)\nManaged, PITR, connection pooling"]
+        UP["Upstash Redis\n(free tier, 10K cmd/day)"]
+        R2["Cloudflare R2\n(10GB, zero egress)"]
+    end
 
     subgraph ExtSvc["External Services"]
-        R2["Cloudflare R2"]
         RS["Resend"]
         AN["Anthropic API"]
         OA["OpenAI API"]
@@ -444,12 +449,14 @@ flowchart LR
     PR["Pull Request"] --> CI["CI (GitHub Actions)\nlint + test + build"]
     CI --> MRG["Merge to main"]
     MRG --> BLD["Docker Build\n(multi-stage)"]
-    BLD --> DEP["Deploy to Fly.io\n(Go + Next.js)"]
+    BLD --> FLY["Deploy backend\nto Fly.io"]
+    MRG --> VCL["Deploy frontend\nto Vercel\n(auto on push)"]
 ```
 
 - **CI** (`ci.yml`): On PR -- golangci-lint + ESLint, Go tests + Jest, build both binaries
-- **Deploy** (`deploy.yml`): On merge to main -- build Docker images, deploy to Fly.io
-- **Cold-start caveat**: Fly.io free-tier shared VMs may be stopped after inactivity. First request after idle incurs ~2-5s cold start. The Go backend keeps 2 warm Postgres connections (`MinConns: 2`) to mitigate DB cold-connect latency. Consider Fly.io `auto_stop_machines = false` if cold starts impact UX.
+- **Deploy backend** (`deploy.yml`): On merge to main -- build Docker image, deploy to Fly.io
+- **Deploy frontend**: Vercel GitHub integration -- auto-deploy on push to main, preview deploys on PRs
+- **Cold-start caveat**: Fly.io free-tier shared VMs may be stopped after inactivity. First request after idle incurs ~2-5s cold start. The Go backend keeps 2 warm Postgres connections (`MinConns: 2`) to mitigate DB cold-connect latency. Neon has scale-to-zero with ~100ms wake time. Consider Fly.io `auto_stop_machines = false` if cold starts impact UX.
 
 ### 7.5 Cost Analysis
 
@@ -457,16 +464,19 @@ Estimated monthly cost at 50-200 users:
 
 | Service | Tier | Est. Cost |
 |---------|------|-----------|
-| Fly.io Go backend | Free shared VM (256MB) | $0 |
-| Fly.io Next.js | Free shared VM (256MB) | $0 |
-| Fly Postgres | Free (256MB, 1GB disk) | $0 |
-| Upstash Redis | Free (10K commands/day) | $0 |
+| Fly.io Go backend | Free shared VM (256MB, Frankfurt) | $0* |
+| Vercel frontend | Free (Hobby tier, 100GB bandwidth, edge CDN) | $0** |
+| Neon Postgres | Free (0.5GB storage, 190 compute hrs, Frankfurt) | $0 |
+| Upstash Redis | Free (256MB, 10K commands/day) | $0 |
 | Cloudflare R2 | Free (10GB, zero egress) | $0 |
-| Resend | Free (3K emails/mo) | ~$0-20 |
+| Resend | Free (3K emails/mo, 100/day) | ~$0-20 |
 | Anthropic API | Cover letters, resume parsing, match explanations, profile suggestions | ~$20 |
 | OpenAI API | Insights + phrase extraction (GPT-4o-mini) | ~$5 |
 | **Total** | | **~$25-45/mo** |
 
+> \* Fly free tier may be legacy-only for new orgs. Budget ~$5-10/mo if unavailable.
+> \*\* Vercel Hobby is non-commercial. Credit monetization likely requires Pro ($20/mo).
+>
 > **Resend note**: Free tier is 3K emails/mo. With 200 users receiving daily digests (6K/mo) + weekly recaps + match alerts, the free tier may be exceeded. Budget ~$20/mo for the Starter plan if growth hits upper range. At 50 users, free tier is sufficient.
 >
 > **AI cost note**: Estimates reconciled with [ai-integration.md](backend/ai-integration.md#104-cost-estimates) detailed breakdown (~$25/mo at current pricing). Range accounts for usage variance and potential model pricing changes.
@@ -568,7 +578,7 @@ apply/
 │   └── tsconfig.json
 │
 ├── docs/                             # Architecture & design
-├── deploy/                           # Dockerfiles + fly.toml configs
+├── deploy/                           # Dockerfile + fly.toml (backend) + vercel.json (frontend)
 ├── .github/workflows/                # CI + deploy pipelines
 └── CLAUDE.md
 ```
@@ -608,12 +618,12 @@ The following gaps were identified during design review and have been addressed 
 | **Graceful shutdown** | Backend shuts down in order: stop accepting new requests, drain in-flight requests (30s timeout), stop cron scheduler, wait for running workers, close DB + Redis connections. |
 | **Redis failure handling** | Redis is non-critical. On failure: rate limiting falls back to in-memory sliding window, feed cache bypassed (queries hit Postgres), daily limit checked against Postgres as fallback. |
 | **AI circuit breaker / retry** | **Per-provider** circuit breaker: 5 consecutive failures within 60s opens circuit for 30s. Half-open state allows 1 probe request; 2 consecutive successes close the circuit. Retry with exponential backoff (1s → 2s → 4s, ±500ms jitter, max 3 attempts). When primary provider's circuit is open, requests route immediately to fallback provider (skip primary retries). If both providers fail, return `ErrUnavailable` and degrade gracefully. See [ai-integration.md](backend/ai-integration.md#92-circuit-breaker). |
-| **Database backup / recovery** | Fly Postgres handles daily automated backups. Point-in-time recovery available. Documented restore procedure in runbook. |
+| **Database backup / recovery** | Neon handles automated backups with point-in-time recovery (PITR). 7-day retention on free tier. Documented restore procedure in runbook. |
 | **Liveness vs readiness health checks** | `GET /healthz` (liveness): always 200 if process is running. `GET /readyz` (readiness): checks Postgres + Redis connectivity, returns 503 if either is down. |
 | **Match recomputation performance** | For 200 users x 10,000 active jobs: ~2M score computations. Each is pure arithmetic with string comparisons (~50μs per pair). Full recompute: ~100s serial, **~12s batched** (8 goroutines). Incremental (50 new jobs x 200 users = 10K pairs): ~0.5s. See [matching.md](backend/matching.md#10-performance-analysis) for detailed benchmarks. |
 | **Testing strategy per subsystem** | Unit tests for domain logic + matching rules. Integration tests with testcontainers for DB layer. HTTP handler tests with httptest. AI tests with mock provider. |
 | **Cache invalidation** | Feed cache: invalidated on profile update + new ingestion. Match cache: invalidated on profile update. AI cache: keyed by input hash, no explicit invalidation needed. |
-| **Deployment rollback** | Fly.io supports instant rollback to previous release via `fly releases rollback`. Database migrations include down files for reversibility. |
+| **Deployment rollback** | Backend: Fly.io supports instant rollback via `fly releases rollback`. Frontend: Vercel supports instant rollback to any previous deployment. Database migrations include down files for reversibility. |
 | **Monitoring alerting thresholds** | AI failure rate > 10%, ingestion failure > 2 consecutive runs, API 5xx rate > 5%, match computation > 60s per user. |
 
 ---
