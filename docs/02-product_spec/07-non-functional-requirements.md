@@ -58,7 +58,7 @@
 ### 2.2 Scaling Strategy
 
 - **Monolith-first**: Single Go binary serves API + workers. Do not extract services until proven bottleneck.
-- **Vertical scaling**: Increase Fly.io VM size before horizontal scaling
+- **Vertical scaling**: Increase Fly.io VM size (backend) before horizontal scaling
 - **Database**: Postgres handles this scale easily. Consider read replicas only above 2,000 users.
 - **Redis**: Single instance sufficient at this scale
 - **File storage**: Cloudflare R2 scales automatically
@@ -230,48 +230,51 @@ Order: R2 files → Redis keys → Postgres cascade → user row → audit log (
 
 ```mermaid
 graph TB
-    subgraph "Fly.io"
-        GoAPI[Go API + Workers<br/>Single VM]
-        Postgres[(PostgreSQL<br/>Free tier)]
-        Redis[(Redis<br/>Free tier)]
+    subgraph "Vercel"
+        NextJS[Next.js Frontend<br/>Edge CDN, SSR]
     end
-    
-    subgraph "Cloudflare"
-        R2[R2 Object Storage<br/>10GB free]
+
+    subgraph "Fly.io (Frankfurt)"
+        GoAPI[Go API + Workers<br/>Single VM, 256MB]
     end
-    
+
+    subgraph "Data Stores"
+        Postgres[(Neon Postgres<br/>Frankfurt, 0.5GB free)]
+        Redis[(Upstash Redis<br/>10K cmds/day)]
+        R2[Cloudflare R2<br/>10GB, zero egress]
+    end
+
     subgraph "External Services"
         Anthropic[Anthropic API]
         OpenAI[OpenAI API]
         Resend[Resend Email]
     end
-    
-    subgraph "Frontend Hosting"
-        NextJS[Next.js<br/>Fly.io or Vercel]
-    end
-    
+
+    NextJS -->|HTTPS| GoAPI
     GoAPI --> Postgres
     GoAPI --> Redis
     GoAPI --> R2
     GoAPI --> Anthropic
     GoAPI --> OpenAI
     GoAPI --> Resend
-    NextJS -->|HTTPS| GoAPI
 ```
 
 ### 7.2 Cost Breakdown
 
 | Resource | Provider | Tier | Cost |
 | -------- | -------- | ---- | ---- |
-| Go API VM | Fly.io | Free (256MB shared) | $0 |
-| PostgreSQL | Fly.io | Free (1GB) | $0 |
-| Redis | Fly.io/Upstash | Free | $0 |
-| Next.js | Fly.io/Vercel | Free | $0 |
+| Go API VM | Fly.io | Free (256MB shared, Frankfurt) | $0* |
+| Next.js frontend | Vercel | Free (Hobby, 100GB bandwidth, edge CDN) | $0** |
+| PostgreSQL | Neon | Free (0.5GB, 190 compute hrs, Frankfurt) | $0 |
+| Redis | Upstash | Free (256MB, 10K cmds/day) | $0 |
 | R2 Storage | Cloudflare | Free (10GB, 0 egress) | $0 |
-| Email | Resend | Free (3K/month) | $0 |
+| Email | Resend | Free (3K/month, 100/day) | $0 |
 | Anthropic API | Anthropic | Pay-per-token | ~$35/mo |
 | OpenAI API | OpenAI | Pay-per-token | ~$10/mo |
 | **Total** | | | **~$45/mo** |
+
+\* Fly free tier may be legacy-only. Budget ~$5-10/mo if unavailable.
+\*\* Vercel Hobby is non-commercial. Credit monetization likely requires Pro ($20/mo).
 
 ### 7.3 Environment Configuration
 

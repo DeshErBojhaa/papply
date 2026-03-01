@@ -250,9 +250,10 @@
 
 | ID | Rule | Type |
 | -- | ---- | ---- |
-| DEP-01 | Hosting: Fly.io (free tier) | Infrastructure |
-| DEP-02 | Database: Postgres (Fly.io) | Infrastructure |
-| DEP-03 | Cache: Redis (Fly.io or Upstash) | Infrastructure |
+| DEP-01 | Backend hosting: Fly.io (free tier, Frankfurt) | Infrastructure |
+| DEP-01b | Frontend hosting: Vercel (free tier, edge CDN) | Infrastructure |
+| DEP-02 | Database: PostgreSQL (Neon, Frankfurt, managed PITR) | Infrastructure |
+| DEP-03 | Cache: Redis (Upstash, serverless) | Infrastructure |
 | DEP-04 | File storage: Cloudflare R2 (10GB free) | Infrastructure |
 | DEP-05 | Email: Resend (free tier) | Infrastructure |
 | DEP-06 | Total cost target: ~$45/mo (LLM only) | Cost |

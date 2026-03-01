@@ -69,7 +69,7 @@ All product and technical decisions made during discovery, for quick reference.
 | LLM provider | Multi-provider (Anthropic + OpenAI), abstracted behind interface |
 | Matching strategy | Structured rules for v1; add vector similarity later |
 | Frontend | Next.js 14+ (App Router) + shadcn/ui + Tailwind |
-| Deployment | Fly.io free tier (Go API + Postgres + Redis), migrate if costs grow |
+| Deployment | Fly.io (Go API, Frankfurt), Vercel (frontend), Neon (Postgres), Upstash (Redis) |
 | GDPR | Light touch: encrypt PII, support data deletion |
 | Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
@@ -103,18 +103,18 @@ graph TB
         Browser[Browser / Mobile]
     end
 
-    subgraph Frontend
-        NextJS[Next.js 14+ App Router<br/>21 screens]
+    subgraph "Vercel"
+        NextJS[Next.js 14+ App Router<br/>21 screens, edge CDN]
     end
 
-    subgraph Backend
+    subgraph "Fly.io (Frankfurt)"
         GoAPI[Go Backend API<br/>chi v5 router]
         Workers[Background Workers<br/>goroutine-based]
     end
 
     subgraph Storage
-        Postgres[(PostgreSQL)]
-        Redis[(Redis)]
+        Postgres[(Neon Postgres<br/>Frankfurt)]
+        Redis[(Upstash Redis)]
         R2[Cloudflare R2]
     end
 
@@ -154,21 +154,25 @@ graph TB
 | Auth | NextAuth.js v5 | Magic link + OAuth |
 | LLM | Anthropic (Claude Sonnet, Haiku) + OpenAI (GPT-4o-mini) | AI generation |
 | Email | Resend | Transactional email |
-| Deployment | Fly.io | Hosting (free tier) |
+| Backend Deployment | Fly.io | Hosting (free tier, Frankfurt) |
+| Frontend Deployment | Vercel | Hosting (free tier, edge CDN) |
 
 ## 9. Cost Model
 
 | Resource | Provider | Estimated Cost |
 | -------- | -------- | -------------- |
-| Go API hosting | Fly.io | Free tier |
-| Next.js hosting | Fly.io | Free tier |
-| PostgreSQL | Fly.io | Free tier (256MB, 1GB disk) |
-| Redis | Upstash | Free tier (10K commands/day) |
-| File storage | Cloudflare R2 | Free tier (10GB, zero egress) |
-| Email | Resend | Free tier (3K emails/mo) |
+| Go API hosting | Fly.io (Frankfurt, 256MB) | Free tier* |
+| Next.js hosting | Vercel (edge CDN, 100GB bandwidth) | Free tier** |
+| PostgreSQL | Neon (Frankfurt, 0.5GB, PITR) | Free tier |
+| Redis | Upstash (256MB, 10K commands/day) | Free tier |
+| File storage | Cloudflare R2 (10GB, zero egress) | Free tier |
+| Email | Resend (3K emails/mo) | Free tier |
 | Anthropic API | ~50 users × 2 apps/day + resume parsing | ~$35/mo |
 | OpenAI API | Insights + extraction | ~$10/mo |
 | **Total** | | **~$45/mo** |
+
+\* Fly free tier may be legacy-only. Budget ~$5-10/mo if unavailable.
+\*\* Vercel Hobby is non-commercial. Credit monetization likely requires Pro ($20/mo).
 
 ## 10. Success Metrics
 
