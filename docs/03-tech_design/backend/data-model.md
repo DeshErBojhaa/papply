@@ -31,7 +31,7 @@ The data layer is built on three stores, each serving a distinct purpose:
 
 | Store | Role | Tech | Why |
 |-------|------|------|-----|
-| **PostgreSQL** | Core relational data — users, jobs, applications, resumes, match scores, audit trail | Fly Postgres (pgx driver) | ACID guarantees, relational integrity, cascade deletes for GDPR |
+| **PostgreSQL** | Core relational data — users, jobs, applications, resumes, match scores, audit trail | Neon (pgx driver, Frankfurt) | Managed PITR, built-in connection pooling, scale-to-zero, ACID guarantees, relational integrity, cascade deletes for GDPR |
 | **Redis** | Cache, rate limits, daily counters, parse status | Upstash Redis | Sub-millisecond reads, TTL-based expiry, atomic counters |
 | **Cloudflare R2** | File storage — resumes, exports, generated documents | S3-compatible API | Zero egress fees, generous free tier (10GB / 10M requests) |
 
@@ -411,13 +411,13 @@ migrations/
 
 ### 2.4 Connection Pooling
 
-pgx pool configuration tuned for a 50-200 user community tool on Fly Postgres free tier:
+pgx pool configuration tuned for a 50-200 user community tool on Neon free tier:
 
 ```go
 poolConfig, _ := pgxpool.ParseConfig(databaseURL)
 
-poolConfig.MaxConns = 10                              // Free tier Postgres limit ~20; leave headroom
-poolConfig.MinConns = 2                               // Keep 2 warm connections to avoid cold-start latency
+poolConfig.MaxConns = 10                              // Neon free tier supports reasonable limits; leave headroom
+poolConfig.MinConns = 2                               // Keep 2 warm connections to reduce Neon scale-to-zero wake latency
 poolConfig.MaxConnLifetime = 1 * time.Hour            // Recycle connections to pick up DNS/config changes
 poolConfig.MaxConnLifetimeJitter = 5 * time.Minute    // Jitter prevents thundering herd when connections recycle simultaneously
 poolConfig.MaxConnIdleTime = 30 * time.Minute         // Release idle connections back to pool
@@ -425,7 +425,9 @@ poolConfig.HealthCheckPeriod = 1 * time.Minute        // Detect stale connection
 poolConfig.ConnConfig.ConnectTimeout = 5 * time.Second // Fail fast on connection issues
 ```
 
-**Why these values**: Free tier Fly Postgres supports ~20 connections. With a single backend binary running API + workers, 10 max connections leaves room for ad-hoc admin queries and migration tools. The 2 min connections avoid the ~50ms cold-connect penalty on the first requests after idle periods.
+**Why these values**: Neon free tier has built-in connection pooling (via its pooler endpoint), but we use direct connections from the backend for full pgx feature support. 10 max connections leaves room for admin queries and migration tools. The 2 min connections keep Neon compute warm and avoid the ~100ms scale-to-zero wake penalty on the first requests after idle periods.
+
+**Neon pooler option**: For connection-heavy scenarios, use Neon's built-in connection pooler endpoint (`-pooler` suffix in the connection string) instead of adding PgBouncer. This is transparent to pgx and requires no additional infrastructure.
 
 ### 2.5 Indexing Strategy
 
@@ -485,11 +487,11 @@ CREATE INDEX idx_resumes_file_hash ON resumes(file_hash);
 
 | Mechanism | Detail |
 |-----------|--------|
-| **Fly Postgres snapshots** | Automatic daily snapshots. Free tier limitation: 1-day retention. |
-| **Weekly pg_dump to R2** | Cron worker runs `pg_dump` weekly, streams output to R2 bucket `apply-files/backups/{date}.sql.gz`. Retains last 4 weekly dumps. |
-| **Recovery from snapshot** | `fly postgres restore` — restores to latest snapshot. RPO: up to 24 hours of data loss on free tier. |
-| **Recovery from pg_dump** | Download from R2, `psql < dump.sql`. Useful for migration testing or disaster recovery beyond snapshot window. |
-| **Production growth path** | Upgrade to Fly Postgres with WAL-based point-in-time recovery (PITR). Reduces RPO to seconds. |
+| **Neon automated PITR** | Built-in point-in-time recovery. 7-day retention on free tier. RPO: seconds. No manual configuration needed. |
+| **Weekly pg_dump to R2** | Cron worker runs `pg_dump` weekly, streams output to R2 bucket `apply-files/backups/{date}.sql.gz`. Retains last 4 weekly dumps. Defense-in-depth beyond Neon's built-in backups. |
+| **Recovery from PITR** | Neon console → restore to any point within 7-day window. Creates a new branch from the recovery point. |
+| **Recovery from pg_dump** | Download from R2, `psql < dump.sql`. Useful for migration testing or disaster recovery beyond PITR window. |
+| **Production growth path** | Neon scales automatically. Upgrade compute tier for higher throughput. Paid tiers extend PITR retention to 30 days. |
 
 ### 2.7 Store Interface Pattern
 
@@ -856,6 +858,6 @@ Changes from the original architecture document (v1) to the current schema:
 
 - **Full-text search**: Should we add `tsvector` columns on `jobs.title`/`jobs.description` for keyword search, or rely on application-level filtering at this scale?
 - **Soft deletes**: Current schema uses hard deletes with `ON DELETE CASCADE`. Should any entities support soft delete (`deleted_at` column) for recoverability?
-- **Connection pooling with PgBouncer**: At what user count does a connection pooler between the app and Fly Postgres become necessary?
+- **Connection pooling**: Neon includes built-in connection pooling via its pooler endpoint. Evaluate if direct connections suffice at current scale or if switching to the pooler endpoint is needed beyond ~500 concurrent users.
 - **Redis key namespace**: Should we add a global prefix (e.g., `apply:`) to all Redis keys to avoid collisions if the Upstash instance is shared?
 - **ULIDs vs 32-char hex IDs**: Current schema uses 32-character random hex IDs. ULIDs (Universally Unique Lexicographically Sortable Identifiers) offer sortability (natural time ordering) and better B-tree index performance for recent-row queries. Migration cost is low (same TEXT column, just change the generation function). Evaluate for v1.1 if ID generation becomes a measurable concern.
