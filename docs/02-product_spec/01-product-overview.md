@@ -37,6 +37,7 @@ Apply is an AI-powered job application assistant with a human-in-the-loop workfl
 | Match Explainability | Score breakdown showing contribution of each signal | v1 |
 | AI Cover Letters | Generated from job + profile + resume, editable, regenerate + copy | v1 |
 | Credit System | 5 credits on signup, 1 credit per application | v1 |
+| Validate Jobs | Job persistence and validation | v1 |
 | Toast Notifications | In-app transient messages: success, info, warning, error, undo | v1 |
 | Profile Editing | Update all preferences, triggers match recomputation | v1 |
 | Settings | Notification toggles, OAuth management, GDPR export, delete account | v1 |
