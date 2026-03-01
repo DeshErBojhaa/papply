@@ -48,7 +48,7 @@ All product and technical decisions made during discovery, for quick reference.
 | LLM provider | Multi-provider (Anthropic + OpenAI), abstracted behind interface |
 | Matching strategy | TODO: Revisit. Structured rules for v1; add vector similarity later |
 | Frontend | Next.js 14+ (App Router) + shadcn/ui + Tailwind |
-| Deployment | Fly.io free tier (Go API + Postgres + Redis), migrate if costs grow |
+| Deployment | Fly.io (Go API, Frankfurt), Vercel (frontend), Neon (Postgres), Upstash (Redis) |
 | GDPR | Light touch: encrypt PII, support data deletion |
 | Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
@@ -412,8 +412,8 @@ apply/
 │   └── runbooks/
 │
 ├── deploy/
-│   ├── fly.toml
-│   ├── fly-frontend.toml
+│   ├── fly.toml                 # Go backend deployment
+│   ├── vercel.json              # Next.js frontend deployment
 │   └── docker/
 │       ├── Dockerfile.backend
 │       └── Dockerfile.frontend
@@ -1629,55 +1629,65 @@ Destructive actions use a type-to-confirm pattern to prevent accidents:
 
 ## 20. Deployment & Infrastructure
 
-### 20.1 Why Fly.io (Free Tier Start)
+### 20.1 Infrastructure Stack
 
-For a 50-200 user community tool, Fly.io offers free tier VMs, managed Postgres, European regions (Frankfurt), and zero DevOps overhead. Easy migration path via standard Docker + Postgres.
+Best-of-breed free tiers, each service chosen for its strengths. See [infrastructure evaluation](infrastructure.md) for full comparison.
 
-### 20.2 Architecture on Fly.io
+| Component | Service | Why |
+|-----------|---------|-----|
+| Go Backend | Fly.io (Frankfurt) | Always-on free VMs, EU region, fits Go's low memory footprint |
+| Frontend | Vercel | Native Next.js hosting, edge CDN, preview deploys, frees a Fly VM slot |
+| PostgreSQL | Neon (Frankfurt) | Managed, PITR, connection pooling, scale-to-zero, no ops burden |
+| Redis | Upstash | Serverless, pay-per-command, matches bursty usage pattern |
+| File Storage | Cloudflare R2 | S3-compatible, zero egress fees |
+| Email | Resend | React templates, NextAuth integration, 3K emails/mo free |
+
+### 20.2 Deployment Architecture
 
 ```
-┌──────────────────────────────────────────────────────┐
-│                    Fly.io (Frankfurt)                 │
-│                                                      │
-│  ┌─────────────────────┐  ┌───────────────────────┐ │
-│  │  Go Backend          │  │  Next.js Frontend     │ │
-│  │  (free shared VM)    │  │  (free shared VM)     │ │
-│  │  API + Workers       │  │  App Router + SSR     │ │
-│  └──────────┬───────────┘  └───────────┬───────────┘ │
-│             │                          │             │
-│  ┌──────────▼───────────┐              │             │
-│  │  Fly Postgres        │              │             │
-│  │  (free tier)         │              │             │
-│  └──────────────────────┘              │             │
-│  ┌──────────────────────┐              │             │
-│  │  Upstash Redis       │──────────────┘             │
-│  │  (free tier)         │                            │
-│  └──────────────────────┘                            │
-└──────────────────────────────────────────────────────┘
+┌──────────────────────────┐     ┌──────────────────────────┐
+│   Vercel                  │     │   Fly.io (Frankfurt)      │
+│                           │     │                           │
+│  Next.js Frontend         │     │  Go Backend               │
+│  (edge CDN, SSR)          │────▶│  (free shared VM, 256MB)  │
+│  Preview deploys on PRs   │     │  API + Workers             │
+└───────────────────────────┘     └──────────┬────────────────┘
+                                             │
+                              ┌──────────────┼──────────────┐
+                              │              │              │
+                   ┌──────────▼──────┐ ┌─────▼──────┐ ┌────▼───────────┐
+                   │  Neon Postgres   │ │  Upstash   │ │  Cloudflare R2 │
+                   │  (Frankfurt,     │ │  Redis     │ │  (10GB, zero   │
+                   │   0.5GB free)    │ │  (10K/day) │ │   egress)      │
+                   └─────────────────┘ └────────────┘ └────────────────┘
 
 External:
-  Cloudflare R2  ·  Resend  ·  Anthropic API  ·  OpenAI API
+  Anthropic API  ·  OpenAI API  ·  Resend  ·  Sentry
 ```
 
 ### 20.3 Estimated Monthly Cost
 
 | Service | Tier | Est. Cost |
 |---------|------|-----------|
-| Fly.io Go backend | Free shared VM (256MB) | $0 |
-| Fly.io Next.js | Free shared VM (256MB) | $0 |
-| Fly Postgres | Free (256MB, 1GB disk) | $0 |
-| Upstash Redis | Free (10K commands/day) | $0 |
+| Fly.io Go backend | Free shared VM (256MB, Frankfurt) | $0* |
+| Vercel frontend | Free (Hobby tier, 100GB bandwidth) | $0** |
+| Neon Postgres | Free (0.5GB storage, 190 compute hrs) | $0 |
+| Upstash Redis | Free (256MB, 10K commands/day) | $0 |
 | Cloudflare R2 | Free (10GB, zero egress) | $0 |
-| Resend | Free (3K emails/mo) | $0 |
+| Resend | Free (3K emails/mo, 100/day) | $0 |
 | Anthropic API | ~50 users × 2 apps/day × ~$0.01/app + resume parsing | ~$35 |
 | OpenAI API | Insights + extraction | ~$10 |
 | **Total** | | **~$45/mo** |
+
+\* Fly free tier may be legacy-only for new orgs. Budget ~$5-10/mo if unavailable.
+\*\* Vercel Hobby is non-commercial. Credit monetization likely requires Pro ($20/mo).
 
 ### 20.4 CI/CD
 
 GitHub Actions:
 1. **CI** (`ci.yml`): On PR — lint (golangci-lint + ESLint), test (Go + Jest), build both binaries
-2. **Deploy** (`deploy.yml`): On merge to main — build Docker images, deploy to Fly.io
+2. **Deploy backend** (`deploy.yml`): On merge to main — build Docker image, deploy to Fly.io
+3. **Deploy frontend**: Vercel GitHub integration — auto-deploy on push to main, preview deploys on PRs
 
 ---
 
@@ -1689,7 +1699,7 @@ Structured JSON logging (Go `slog`). Every request logged with method, path, sta
 
 ### 21.2 Metrics
 
-For v1, Fly.io's built-in metrics (CPU, memory, request count) are sufficient. Add Prometheus-style metrics later if needed. Key business metrics tracked in Postgres:
+For v1, Fly.io built-in metrics (CPU, memory, request count) cover the backend, and Vercel Analytics covers frontend performance. Add Prometheus-style metrics later if needed. Key business metrics tracked in Postgres:
 - Daily application count per user
 - Daily AI generation count
 - Job ingestion success/failure rates
@@ -1707,7 +1717,7 @@ Sentry (free tier) for both frontend and backend error tracking. Frontend Sentry
 
 | Concern | Approach |
 |---------|----------|
-| Transport encryption | TLS everywhere (Fly.io handles SSL termination) |
+| Transport encryption | TLS everywhere (Fly.io for API, Vercel for frontend, Neon for DB connections) |
 | PII at rest | Postgres column-level encryption for email; R2 server-side encryption |
 | SQL injection | Parameterized queries via pgx (no string interpolation) |
 | XSS | Next.js default escaping + CSP headers |
@@ -1751,10 +1761,10 @@ The implementation is broken into 10 focused phases, each with a clear scope bou
 **Scope**:
 - Initialize monorepo: Go backend + Next.js frontend in single repo
 - Go backend: `cmd/server/main.go` entry point, config loading from environment variables, health endpoint (`GET /healthz`)
-- Database: Postgres connection pool setup with pgx, golang-migrate integration, first migration (`001_initial.up.sql`) with `users` table only
-- Redis: Connection setup with go-redis, basic ping/health check
+- Database: Neon Postgres connection pool setup with pgx, golang-migrate integration, first migration (`001_initial.up.sql`) with `users` table only
+- Redis: Upstash connection setup with go-redis, basic ping/health check
 - Next.js frontend: App Router scaffolding, root layout, Tailwind + shadcn/ui setup, basic landing page placeholder
-- Deployment: Dockerfiles for both services, `fly.toml` configs, GitHub Actions CI (lint + test + build), deployment pipeline to Fly.io
+- Deployment: Dockerfile for Go backend + `fly.toml`, `vercel.json` for frontend, GitHub Actions CI (lint + test + build), Fly.io backend deploy + Vercel frontend auto-deploy
 - CLAUDE.md: AI assistant instructions for the repo
 
 **Key Technical Decisions**:
@@ -1763,7 +1773,7 @@ The implementation is broken into 10 focused phases, each with a clear scope bou
 - Migration numbering scheme
 - Docker multi-stage build pattern
 
-**Deliverable**: Both services deploy to Fly.io. Health endpoint returns 200. Database migrations run on startup. CI pipeline passes on every PR.
+**Deliverable**: Backend deploys to Fly.io, frontend deploys to Vercel. Health endpoint returns 200. Neon database migrations run on startup. CI pipeline passes on every PR.
 
 ---
 
