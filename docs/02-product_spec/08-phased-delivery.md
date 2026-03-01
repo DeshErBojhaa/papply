@@ -37,6 +37,8 @@ gantt
     Phase 11: Browser Extension      :p11, after p10, 14d
 ```
 
+
+
 ## Phase Details
 
 ### Phase 1: Repository, CI/CD & Database Foundation
@@ -53,7 +55,7 @@ gantt
 - Health check endpoints: GET /healthz, GET /readyz
 - Makefile: build, test, lint, ci targets
 - Docker Compose for local development
-- Fly.io deployment configuration
+- Versel deployment configuration
 
 **Deliverable**: Empty application that builds, tests, deploys, and responds to health checks.
 
@@ -90,7 +92,7 @@ gantt
 - Non-onboarded user redirect enforcement
 - Profile storage and retrieval
 
-**Deliverable**: New users complete 5-step onboarding with resume AI parsing.
+**Deliverable**: New users complete the 5-step onboarding with resume AI parsing.
 
 ### Phase 4: Job Ingestion Pipeline
 
@@ -249,12 +251,15 @@ graph LR
     P10 --> P11[Phase 11: Extension]
 ```
 
+
+
 ## Definition of Done (per phase)
 
-- [ ] All acceptance criteria from feature specs met
-- [ ] Tests: unit + integration (no trivial tests)
-- [ ] Edge cases: empty states, error states, loading states
-- [ ] Mobile responsive (where applicable)
-- [ ] No regressions in existing features
-- [ ] Documentation updated
-- [ ] Deployed to staging (Fly.io)
+- All acceptance criteria from feature specs met
+- Tests: unit + integration (no trivial tests)
+- Edge cases: empty states, error states, loading states
+- Mobile responsive (where applicable)
+- No regressions in existing features
+- Documentation updated
+- Deployed to staging (Fly.io)
+
