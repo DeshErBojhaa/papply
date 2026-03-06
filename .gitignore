@@ -1,32 +1,30 @@
-# Go build artifacts
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-*.cover
+# Go
+backend/bin/
+backend/tmp/
+backend/*.exe
+backend/*.test
+backend/coverage.out
+backend/.cache/
 
-# Go build/cache outputs
-/bin/
-/dist/
-/build/
-/.cache/
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
 
-# Go workspace cache
-/go.work.sum
+# Environment
+.env
+.env.local
+.env.*.local
 
-# Coverage and profiling
-/coverage/
-*.prof
-*.cpuprofile
-*.memprofile
-
-# Dependency/vendor (unused unless explicitly committed)
-/vendor/
-
-# Editor/OS
-.DS_Store
+# IDE
 .idea/
 .vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml

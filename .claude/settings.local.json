@@ -1,36 +1,62 @@
 {
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "sk-1234-tap-tap-go-new",
+    "ANTHROPIC_BASE_URL": "https://mercor-rl--litellm-proxy-serve.modal.run",
+    "ANTHROPIC_CUSTOM_HEADERS": "X-Session-Meta: task_id=TASK_14200;expert_name=Tamjid Ahmed"
+  },
   "permissions": {
     "allow": [
-      "Read(*)",
-      "Glob(*)",
-      "Grep(*)",
-      "Bash(ls:*)",
-      "Bash(find:*)",
-      "Bash(cat:*)",
-      "Bash(head:*)",
-      "Bash(tail:*)",
-      "Bash(wc:*)",
-      "Bash(wc -l:*)",
-      "Bash(file:*)",
-      "Bash(tree:*)",
-      "Bash(pwd:*)",
-      "Bash(which:*)",
-      "Bash(type:*)",
       "Bash(node:*)",
-      "Bash(go build:*)",
-      "Bash(go test:*)",
-      "Bash(git:*)",
-      "Bash(gh project:*)",
-      "Bash(gh auth:*)",
-      "Bash(gh pr:*)",
-      "Bash(gh api:*)",
-      "Bash(go get:*)",
+      "Bash(npx:*)",
+      "Bash(npm install:*)",
+      "Bash(npm test:*)",
+      "Bash(npm run:*)",
+      "Bash(grep:*)",
+      "Bash(go:*)",
+      "Bash(golangci-lint:*)",
       "Bash(make build:*)",
-      "Bash(git add:*)",
-      "Bash(git checkout:*)",
-      "Bash(git rebase:*)",
-      "Bash(git stash:*)",
-      "Bash(git push:*)"
+      "Bash(make lint:*)",
+      "Bash(make:*)",
+      "Bash(go test:*)",
+      "Bash(docker compose:*)"
     ]
-  }
+  },
+  "model": "Swordfish",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/capture_session_event.py start"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/process_transcript.py incremental"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/process_transcript.py final"
+          },
+          {
+            "type": "command",
+            "command": "python .claude/hooks/capture_session_event.py end"
+          }
+        ]
+      }
+    ]
+  },
+  "alwaysThinkingEnabled": true
 }

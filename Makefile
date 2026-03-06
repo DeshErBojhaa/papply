@@ -1,28 +1,39 @@
-SHELL := /bin/sh
+.PHONY: dev dev-backend dev-frontend build test lint ci setup db-up db-down migrate
 
-GO ?= go
-GOLANGCI_LINT ?= golangci-lint
-GOLANGCI_LINT_CACHE ?= $(CURDIR)/.cache/golangci-lint
-GOFLAGS ?= -mod=readonly
-TEST_FLAGS ?= -count=1 -shuffle=on
-LINT_FLAGS ?= --config .golangci.yml
+# Run all services for local development
+dev:
+	docker compose up -d
+	@echo "Postgres: localhost:5432, Redis: localhost:6379"
+	$(MAKE) dev-backend & $(MAKE) dev-frontend & wait
 
-.PHONY: build test lint ci fmt tidy
+dev-backend:
+	cd backend && go run ./cmd/server
+
+dev-frontend:
+	cd frontend && npm run dev
 
 build:
-	$(GO) build ./...
+	cd backend && $(MAKE) build
+	cd frontend && npm run build
 
 test:
-	$(GO) test $(TEST_FLAGS) ./...
+	cd backend && $(MAKE) test
+	cd frontend && npm test
 
 lint:
-	mkdir -p $(GOLANGCI_LINT_CACHE)
-	GOLANGCI_LINT_CACHE=$(GOLANGCI_LINT_CACHE) $(GOLANGCI_LINT) run $(LINT_FLAGS)
+	cd backend && $(MAKE) lint
+	cd frontend && npm run lint
 
-ci: lint test build
+ci:
+	cd backend && $(MAKE) ci
+	cd frontend && npm run lint && npm run build
 
-fmt:
-	$(GO) fmt ./...
+setup:
+	cd frontend && npm install
+	cd backend && go mod download
 
-tidy:
-	$(GO) mod tidy
+db-up:
+	docker compose up -d postgres
+
+db-down:
+	docker compose down
