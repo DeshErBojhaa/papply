@@ -1,4 +1,4 @@
-name: Frontend CI
+name: Frontend
 
 on:
   push:
@@ -17,6 +17,7 @@ defaults:
 
 jobs:
   frontend-ci:
+    name: lint, test, build
     runs-on: ubuntu-latest
 
     steps:

@@ -1,4 +1,4 @@
-name: Backend CI
+name: Backend
 
 on:
   push:
@@ -23,6 +23,7 @@ defaults:
 
 jobs:
   backend-ci:
+    name: lint, test, build
     runs-on: ubuntu-latest
 
     services:
