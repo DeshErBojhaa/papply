@@ -1867,3 +1867,120 @@ graph TD
   3. **Test dependencies added to 1B.2**: `testcontainers-go` (needed for 1D.4 Postgres integration tests) and `miniredis/v2` (needed for 1D.6 Redis unit tests) were referenced in later steps but missing from the dependency install list.
   4. **`employment_pref` note clarified (1D.2)**: Updated note to clarify the column exists in data-model.md but the CHECK constraint is missing (unlike peer enum columns). Added action to update data-model.md alongside the migration.
 - **2026-03-07 (tooling additions)**: Added step 1A.7 — lefthook git hooks with auto-formatting (goimports for Go, prettier for frontend) and lint on pre-commit. Added `goimports` format check to backend CI, `prettier --check` to frontend CI. Updated root + backend Makefiles with `fmt` targets. Added `.prettierrc` and `lefthook.yml` to directory tree. Minor fixes: updated date to 2026-03-07, added `npm test` to root `make ci`, documented `-migrate-only`/`-migrate-down` CLI flags in 1B.1, added Vitest `@/*` path alias config.
+
+---
+
+## 1G.5 — External Service Provisioning Guide
+
+> **For the developer**: Copy the prompt below and give it to any LLM. It will walk you through provisioning all production services step by step. This is a one-time manual setup.
+
+### LLM Prompt
+
+```
+You are guiding me through provisioning production infrastructure for a web application. Walk me through each service one at a time. After each step, wait for me to confirm before moving on. If I hit an error, help me debug it.
+
+## Context
+
+I'm deploying an app called "Apply" with this architecture:
+- **Backend**: Go HTTP server deployed to **Fly.io** (Frankfurt region)
+- **Frontend**: Next.js deployed to **Vercel**
+- **Database**: PostgreSQL 17 on **Neon** (Frankfurt)
+- **Cache**: Redis on **Upstash** (Frankfurt)
+- **File Storage**: S3-compatible bucket on **Cloudflare R2**
+
+All services should use FREE TIER. Backend infra must be in Frankfurt (eu-central-1) for co-location.
+
+After all services are provisioned, I need to set these environment variables on Fly.io:
+
+DATABASE_URL        — Neon pooled connection string
+REDIS_URL           — Upstash Redis URL (must be rediss:// with TLS)
+JWT_SECRET          — random 32-byte base64 string
+NEXTAUTH_URL        — my Vercel frontend URL
+FRONTEND_URL        — same as NEXTAUTH_URL
+R2_ENDPOINT         — Cloudflare R2 S3-compatible endpoint
+R2_ACCESS_KEY       — Cloudflare R2 API token access key
+R2_SECRET_KEY       — Cloudflare R2 API token secret key
+R2_BUCKET           — "apply-files"
+EMAIL_ENCRYPTION_KEY — random 32-byte base64 string
+
+And these on Vercel:
+
+NEXT_PUBLIC_API_URL — Fly.io app URL (https://<app>.fly.dev)
+NEXTAUTH_SECRET     — same value as JWT_SECRET (backend and frontend share this secret)
+NEXTAUTH_URL        — Vercel deployment URL
+
+## Instructions for you
+
+Guide me through these 5 services IN THIS ORDER. For each service:
+1. Tell me exactly where to go (URLs, dashboard paths)
+2. Tell me exactly what to click/select — be specific about dropdowns, regions, options
+3. Tell me what to copy/save and WHERE to save it (I'll need values later)
+4. Confirm free tier limits so I know what I'm working with
+5. Call out any gotchas or common mistakes
+
+DO NOT use placeholder values. Give me real commands I can copy-paste.
+DO NOT skip ahead. One service at a time, wait for my confirmation.
+If I already have an account somewhere, skip account creation.
+
+---
+
+### Service 1: Neon (PostgreSQL)
+
+Walk me through:
+- Creating a project. Region MUST be Frankfurt (eu-central-1).
+- Finding TWO connection strings: **pooled** (for app runtime via pgbouncer) and **non-pooled / direct** (for migrations). Explain the difference and when to use each.
+- The connection string format should be: postgres://user:password@host/dbname?sslmode=require
+- Free tier limits (compute hours, storage, branches)
+
+### Service 2: Upstash (Redis)
+
+Walk me through:
+- Creating a Redis database. Region MUST be Frankfurt (eu-central-1).
+- Getting the connection URL.
+- CRITICAL: The URL MUST use `rediss://` (double 's') for TLS. My Go app parses this to enable TLS. If it's just `redis://`, TLS won't work and connections will fail. Verify the URL format.
+- Free tier limits (commands/day, storage, max connections)
+
+### Service 3: Cloudflare R2 (Object Storage)
+
+Walk me through:
+- Creating an R2 bucket named exactly `apply-files`
+- Generating an R2 API token scoped to this bucket only, with read+write (Object Read & Write) permission
+- Getting three values: S3-compatible endpoint URL, access key ID, secret access key
+- The endpoint format should be: https://<account-id>.r2.cloudflarestorage.com
+- Free tier limits (storage, Class A/B operations)
+
+### Service 4: Fly.io (Backend Hosting)
+
+Walk me through:
+- Installing flyctl CLI (I'm on macOS, use Homebrew)
+- Authenticating: `fly auth login`
+- Creating the app. I want the name `apply-api`. If taken, suggest `apply-api-<my-github-username>`. Region: Frankfurt (fra).
+- I already have `backend/Dockerfile` and `backend/fly.toml` in my repo. The fly.toml has `app = "apply-api"` — tell me to update it if I use a different name.
+- Setting ALL secrets at once using `fly secrets set` with the values collected from Services 1-3. For JWT_SECRET and EMAIL_ENCRYPTION_KEY, generate them with `openssl rand -base64 32` inline.
+- Deploying: `cd backend && fly deploy`
+- Verifying: `fly status`, `fly checks list`, `curl https://<app>.fly.dev/healthz`
+- If healthz doesn't return `{"ok":true}`, help me debug (check `fly logs`)
+
+### Service 5: Vercel (Frontend Hosting)
+
+Walk me through:
+- Importing my GitHub repo `DeshErBojhaa/apply` to Vercel
+- Setting root directory to `frontend/`
+- Setting framework preset to Next.js
+- Adding environment variables in the Vercel dashboard (NEXT_PUBLIC_API_URL, NEXTAUTH_SECRET, NEXTAUTH_URL) using the Fly.io URL from Service 4
+- IMPORTANT: NEXTAUTH_SECRET must be the SAME value as JWT_SECRET set in Fly.io. The backend validates JWTs signed by NextAuth using this shared secret.
+- Triggering first deploy and verifying the frontend health endpoint: https://<vercel-domain>/api/health
+
+---
+
+## End-to-End Verification
+
+After all 5 services are up, give me a checklist to verify everything is connected:
+1. Backend healthz returns 200: `curl https://<app>.fly.dev/healthz`
+2. Backend readyz returns 200 (confirms Postgres + Redis connectivity): `curl https://<app>.fly.dev/readyz`
+3. Frontend loads in browser: `https://<vercel-domain>.vercel.app`
+4. Frontend /api/health returns 200: `curl https://<vercel-domain>.vercel.app/api/health`
+5. CORS check — frontend origin can reach backend
+
+If any check fails, help me debug step by step.
+```
