@@ -1,6 +1,6 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
-**Status**: In Progress (1A, 1B, 1C, 1D complete)
+**Status**: In Progress (1A–1E complete)
 **Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
@@ -1021,7 +1021,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
 ### Steps
 
-- [ ] **1E.1** — Create `backend/internal/handler/health.go`
+- [x] **1E.1** — Create `backend/internal/handler/health.go`
   - `GET /healthz` → always returns `200 {"ok": true, "version": "0.1.0"}`
   - `GET /readyz` → checks infrastructure connectivity
     - **Important**: Each infrastructure check must use a **dedicated short-lived context** (2s timeout), NOT the request context (which has a 30s timeout from the timeout middleware). Create via `context.WithTimeout(context.Background(), 2*time.Second)`.
@@ -1033,7 +1033,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
     - Checks that are skipped (not configured) should report `"skipped"` rather than `"ok"` or `"failed"`
   - Accept a `shutdownFlag *atomic.Bool` — when set to true, `/readyz` returns 503 immediately (used during graceful shutdown)
 
-- [ ] **1E.2** — Write health check tests
+- [x] **1E.2** — Write health check tests
   - `backend/internal/handler/health_test.go`
   - Test: `/healthz` returns 200 with expected body
   - Test: `/readyz` returns 200 when all checks pass (mock Postgres + Redis pings)
@@ -1043,40 +1043,40 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
   - Test: `/readyz` reports R2 as `"skipped"` when R2 client is nil (development mode)
   - Use `httptest.NewRecorder` for handler testing
 
-- [ ] **1E.3** — Create middleware: `backend/internal/middleware/recovery.go`
+- [x] **1E.3** — Create middleware: `backend/internal/middleware/recovery.go`
   - Catch panics, log stack trace via slog, return `500 Internal Server Error`
   - Include request_id in panic log if available in context
 
-- [ ] **1E.4** — Create middleware: `backend/internal/middleware/requestid.go`
+- [x] **1E.4** — Create middleware: `backend/internal/middleware/requestid.go`
   - Generate UUID v4 per request
   - Set `X-Request-ID` response header
   - Store in `context.Context` for downstream use
   - If incoming request has `X-Request-ID` header, use that instead (for tracing across services)
 
-- [ ] **1E.5** — Create middleware: `backend/internal/middleware/logger.go`
+- [x] **1E.5** — Create middleware: `backend/internal/middleware/logger.go`
   - Use `log/slog` structured JSON output
   - Log on response: `method`, `path`, `status`, `duration_ms`, `request_id`, `user_agent`, `remote_addr`
   - Use a response writer wrapper to capture status code
   - Skip logging for `/healthz` to reduce noise
 
-- [ ] **1E.6** — Create middleware: `backend/internal/middleware/timeout.go`
+- [x] **1E.6** — Create middleware: `backend/internal/middleware/timeout.go`
   - Set `context.WithTimeout` on each request
   - Default: 30 seconds
   - Return `504 Gateway Timeout` if deadline exceeded
 
-- [ ] **1E.7** — Create middleware: `backend/internal/middleware/bodylimit.go`
+- [x] **1E.7** — Create middleware: `backend/internal/middleware/bodylimit.go`
   - Use `http.MaxBytesReader` to limit request body
   - Default: 1MB for JSON endpoints
   - Return `413 Request Entity Too Large` on exceed
 
-- [ ] **1E.8** — Create middleware: `backend/internal/middleware/secheaders.go`
+- [x] **1E.8** — Create middleware: `backend/internal/middleware/secheaders.go`
   - Set security headers on every response:
     - `X-Content-Type-Options: nosniff`
     - `X-Frame-Options: DENY`
     - `Referrer-Policy: strict-origin-when-cross-origin`
     - `X-XSS-Protection: 0` (modern browsers handle this, header is deprecated but harmless)
 
-- [ ] **1E.9** — Create middleware: `backend/internal/middleware/cors.go`
+- [x] **1E.9** — Create middleware: `backend/internal/middleware/cors.go`
   - Use `github.com/rs/cors` (per architecture doc Section 12: Key Dependencies)
   - Config per architecture doc Section 3.2:
     - Allowed Origins: `FRONTEND_URL` env var
@@ -1085,7 +1085,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
     - Credentials: `true`
     - Max Age: 3600 (1h preflight cache)
 
-- [ ] **1E.10** — Write middleware tests
+- [x] **1E.10** — Write middleware tests
   - `backend/internal/middleware/middleware_test.go`
   - Test: recovery middleware catches panic and returns 500
   - Test: request ID is generated and set in header
@@ -1097,7 +1097,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
   - Test: CORS headers are set correctly for allowed origin
   - Test: CORS rejects disallowed origin
 
-- [ ] **1E.11** — Create `backend/internal/server/server.go` (HTTP server setup)
+- [x] **1E.11** — Create `backend/internal/server/server.go` (HTTP server setup)
   - Constructs chi router with middleware in correct order
   - Registers health check routes (outside middleware that requires auth)
   - **Shutdown flag wiring**: The server owns a `shutdownFlag *atomic.Bool` that is shared with the health handler. During construction, pass the same pointer to the health handler (via struct field or constructor param). On signal receipt, the server sets this flag to `true` before initiating HTTP shutdown — this causes `/readyz` to return 503 immediately, draining traffic at the load balancer level (Fly.io checks `/readyz`).
@@ -1119,7 +1119,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
   - Log server start/stop events with timestamps and durations
 
-- [ ] **1E.12** — Write server integration test
+- [x] **1E.12** — Write server integration test
   - `backend/internal/server/server_test.go`
   - Test: server starts and responds to `/healthz`
   - Test: server shuts down gracefully on signal

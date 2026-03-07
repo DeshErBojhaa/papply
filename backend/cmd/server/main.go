@@ -4,72 +4,90 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
+	"github.com/DeshErBojhaa/apply/backend/internal/config"
+	"github.com/DeshErBojhaa/apply/backend/internal/server"
+	"github.com/DeshErBojhaa/apply/backend/internal/storage"
+	"github.com/DeshErBojhaa/apply/backend/internal/store/postgres"
+	redisstore "github.com/DeshErBojhaa/apply/backend/internal/store/redis"
 )
 
 func main() {
+	if err := run(); err != nil {
+		slog.Error("fatal", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	migrateOnly := flag.Bool("migrate-only", false, "run migrations then exit")
 	migrateDown := flag.Bool("migrate-down", false, "rollback migrations then exit")
 	flag.Parse()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	slog.SetDefault(logger)
+	cfg := config.MustLoad()
+	setupLogger(cfg.LogLevel)
 
-	// TODO(1C): cfg := config.MustLoad()
-	// TODO(1D): pgPool := postgres.NewPool(ctx, cfg.DatabaseURL)
-	// TODO(1D): redisClient := redisstore.NewClient(cfg.RedisURL)
-	// TODO(1D): postgres.RunMigrations(cfg.DatabaseURL)
+	// Postgres
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pgPool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("connect to postgres: %w", err)
+	}
+	defer pgPool.Close()
 
+	// Migrations
 	if *migrateOnly {
-		slog.Info("migrate-only: no migrations configured yet")
-		return
+		if err := postgres.RunMigrations(cfg.DatabaseURL); err != nil {
+			return fmt.Errorf("migration: %w", err)
+		}
+		slog.Info("migrations complete")
+		return nil
 	}
 	if *migrateDown {
-		slog.Info("migrate-down: no migrations configured yet")
-		return
-	}
-
-	r := chi.NewRouter()
-
-	// TODO(1E): register middleware stack
-	// TODO(1E): register health check routes
-
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"ok":true,"version":"0.1.0"}`))
-	})
-
-	srv := &http.Server{
-		Addr:              ":8080",
-		Handler:           r,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-
-	go func() {
-		slog.Info("server starting", "addr", srv.Addr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("server failed", "error", err)
-			os.Exit(1)
+		if err := postgres.RollbackMigrations(cfg.DatabaseURL); err != nil {
+			return fmt.Errorf("rollback: %w", err)
 		}
-	}()
-
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-
-	slog.Info("shutting down server")
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	if err := srv.Shutdown(ctx); err != nil {
-		slog.Error("server shutdown failed", "error", err)
+		slog.Info("rollback complete")
+		return nil
 	}
-	slog.Info("server stopped")
+
+	// Run migrations on startup
+	if err := postgres.RunMigrations(cfg.DatabaseURL); err != nil {
+		return fmt.Errorf("migration: %w", err)
+	}
+
+	// Redis
+	redisClient, err := redisstore.NewClient(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("connect to redis: %w", err)
+	}
+
+	// R2 Storage (no-op in development if not configured)
+	_ = storage.NewR2Client(cfg.R2Endpoint, cfg.R2AccessKey, cfg.R2SecretKey, cfg.R2Bucket)
+
+	// Server
+	srv := server.New(cfg, pgPool, redisClient)
+	srv.ListenAndServe()
+	return nil
+}
+
+func setupLogger(level string) {
+	var logLevel slog.Level
+	switch level {
+	case "debug":
+		logLevel = slog.LevelDebug
+	case "warn":
+		logLevel = slog.LevelWarn
+	case "error":
+		logLevel = slog.LevelError
+	default:
+		logLevel = slog.LevelInfo
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevel}))
+	slog.SetDefault(logger)
 }
