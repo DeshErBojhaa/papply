@@ -21,7 +21,7 @@ defaults:
     working-directory: backend
 
 jobs:
-  ci:
+  backend-ci:
     runs-on: ubuntu-latest
 
     services:
