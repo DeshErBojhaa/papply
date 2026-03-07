@@ -46,7 +46,12 @@ func TestLoad_MissingSingleRequiredVar(t *testing.T) {
 }
 
 func TestLoad_MissingMultipleRequiredVars(t *testing.T) {
-	// Set nothing — all required vars missing
+	// Explicitly unset all required vars (CI may have them set)
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("FRONTEND_URL", "")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("NEXTAUTH_URL", "")
 	_, err := Load()
 	if err == nil {
 		t.Fatal("expected error, got nil")
