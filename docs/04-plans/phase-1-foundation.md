@@ -686,7 +686,7 @@ apply/
 
 ### Steps
 
-- [ ] **1C.1** — Create `backend/internal/config/config.go`
+- [x] **1C.1** — Create `backend/internal/config/config.go`
   - All config from env vars, no config files
   - Validate all required vars at startup — report ALL missing vars, not just the first
   - Support `.env` file loading in development only (use `github.com/joho/godotenv` or similar)
@@ -740,7 +740,7 @@ apply/
 
   **`MustLoad()` function**: calls `Load()`, if error → log ALL missing/invalid vars with their names and descriptions (not just the first failure), then `os.Exit(1)`. This lets the developer fix all config issues in one pass rather than playing whack-a-mole.
 
-- [ ] **1C.2** — Write unit tests for config
+- [x] **1C.2** — Write unit tests for config
   - `backend/internal/config/config_test.go`
   - Test: all required vars present → success
   - Test: missing single required var → lists it in error
@@ -750,7 +750,7 @@ apply/
   - Test: invalid ENVIRONMENT value → error
   - Test: R2 vars required in production environment
 
-- [ ] **1C.3** — Create `docker-compose.yml` at repo root
+- [x] **1C.3** — Create `docker-compose.yml` at repo root
   ```yaml
   services:
     postgres:
@@ -791,7 +791,7 @@ apply/
   - Alpine images for small footprint
   - Health checks enable `depends_on` with condition in future services
 
-- [ ] **1C.4** — Create `backend/.env` for local development (gitignored)
+- [x] **1C.4** — Create `backend/.env` for local development (gitignored)
   - Copy from root `.env.example` and fill in local values
   - `DATABASE_URL=postgres://apply:apply@localhost:5432/apply?sslmode=disable`
   - `REDIS_URL=redis://localhost:6379`
