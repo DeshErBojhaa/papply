@@ -1,7 +1,7 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
 **Status**: Not Started
-**Last Updated**: 2026-03-01
+**Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
 
@@ -38,7 +38,7 @@
 ```mermaid
 flowchart LR
     subgraph "Phase 1A"
-        A0[Archive POC] --> A1[Monorepo Structure]
+        A0[Archive POC] --> A1[Monorepo Structure] --> A2[Formatting & Git Hooks]
     end
     subgraph "Phase 1B"
         B1[Backend Scaffold]
@@ -158,6 +158,8 @@ apply/
 │       └── frontend.yml            # Frontend CI
 ├── .env.example                    # Root env template
 ├── .gitignore                      # Replaced with monorepo version
+├── lefthook.yml                    # Git hooks: format + lint on pre-commit
+├── .prettierrc                     # Prettier config (frontend formatting)
 ├── Makefile                        # Root Makefile (orchestrates both)
 ├── CLAUDE.md                       # Claude Code instructions (kept)
 └── CURSOR.md                       # Cursor IDE config (kept)
@@ -168,7 +170,7 @@ apply/
 > **Order matters**: Step 1A.1 archives everything first to give a clean slate. Steps 1A.2+ build the new monorepo from scratch.
 
 - [ ] **1A.1** — Archive ALL existing POC artifacts (fresh start)
-  - **Goal**: Move everything from the POC era into `archive/` so the repo root is clean for the new monorepo. Only `docs/`, `archive/`, `CLAUDE.md`, and `CURSOR.md` survive at root.
+  - **Goal**: Move everything from the POC era into `archive/` so the repo root is clean for the new monorepo. Only `docs/`, `archive/`, `CLAUDE.md`, `CURSOR.md`, `.gitignore`, and `.git/` survive at root.
   - **Current state**: POC internals were already moved to `archive/` (commit `48fe0f6`), but many POC-era files remain at root.
 
   **Move to `archive/`** (preserve as reference, do not delete):
@@ -297,7 +299,7 @@ apply/
 
 - [ ] **1A.6** — Create root `Makefile` (orchestrates both backend and frontend)
   ```makefile
-  .PHONY: dev dev-backend dev-frontend build test lint ci setup db-up db-down migrate
+  .PHONY: dev dev-backend dev-frontend build test lint fmt ci setup db-up db-down migrate
 
   # Run all services for local development
   dev:
@@ -323,13 +325,18 @@ apply/
   	cd backend && $(MAKE) lint
   	cd frontend && npm run lint
 
+  fmt:
+  	cd backend && goimports -w .
+  	cd frontend && npm run format
+
   ci:
   	cd backend && $(MAKE) ci
-  	cd frontend && npm run lint && npm run build
+  	cd frontend && npm run lint && npm test && npm run build
 
   setup:
   	cd frontend && npm install
   	cd backend && go mod download
+  	lefthook install
 
   db-up:
   	docker compose up -d postgres
@@ -337,6 +344,123 @@ apply/
   db-down:
   	docker compose down
   ```
+
+- [ ] **1A.7** — Set up formatting & linting git hooks (lefthook)
+  - **Why**: Auto-formatters on pre-commit mean AI agents and developers never produce formatting violations. Lint on pre-commit catches issues in seconds instead of waiting for CI roundtrip.
+  - Install lefthook (Go binary, no Node/Python runtime dependency):
+    ```bash
+    # macOS
+    brew install lefthook
+    # or via Go
+    go install github.com/evilmartians/lefthook@latest
+    ```
+  - Install goimports (Go import organizer + formatter, superset of gofmt):
+    ```bash
+    go install golang.org/x/tools/cmd/goimports@latest
+    ```
+  - Create root `lefthook.yml`:
+    ```yaml
+    pre-commit:
+      parallel: true
+      commands:
+        go-format:
+          glob: "backend/**/*.go"
+          run: cd backend && goimports -w {staged_files} && git add {staged_files}
+        go-lint:
+          glob: "backend/**/*.go"
+          run: cd backend && golangci-lint run --config .golangci.yml --new-from-rev=HEAD {staged_files}
+        frontend-format:
+          glob: "frontend/**/*.{ts,tsx,js,jsx,json,css,md}"
+          run: cd frontend && npx prettier --write {staged_files} && git add {staged_files}
+        frontend-lint:
+          glob: "frontend/**/*.{ts,tsx}"
+          run: cd frontend && npx eslint --fix {staged_files} && git add {staged_files}
+    ```
+  - Create root `.prettierrc`:
+    ```json
+    {
+      "semi": true,
+      "singleQuote": true,
+      "trailingComma": "all",
+      "tabWidth": 2,
+      "printWidth": 100
+    }
+    ```
+  - Install prettier as a frontend dev dependency:
+    ```bash
+    cd frontend && npm install -D prettier
+    ```
+  - Add prettier scripts to `frontend/package.json`:
+    ```json
+    "scripts": {
+      "format": "prettier --write 'src/**/*.{ts,tsx,json,css,md}'",
+      "format:check": "prettier --check 'src/**/*.{ts,tsx,json,css,md}'"
+    }
+    ```
+  - Activate hooks: `lefthook install` (creates `.git/hooks/pre-commit`)
+  - Update root `Makefile` `setup` target to include lefthook:
+    ```makefile
+    setup:
+    	cd frontend && npm install
+    	cd backend && go mod download
+    	lefthook install
+    ```
+  - Verify: make a formatting-violating change, `git commit` → hook auto-fixes and stages the corrected file
+
+  **Design notes:**
+  - `lefthook` over `husky`: no Node.js dependency for Go-side hooks, single binary, monorepo-native `glob` support
+  - `goimports` over `gofmt`: also sorts and groups imports (stdlib / external / internal)
+  - `parallel: true`: Go and frontend hooks run concurrently — keeps pre-commit fast (~2-3s)
+  - `--new-from-rev=HEAD` on golangci-lint: only lint new/changed code, not the entire codebase — fast on large commits
+  - Hooks run on staged files only (`{staged_files}`), not the entire project
+  - `lefthook.yml` is committed to repo — any contributor or AI agent gets hooks after `lefthook install`
+
+  **How the pre-commit flow works:**
+
+  ```
+  git commit -m "feat(...): ..."
+       │
+       ▼
+  lefthook pre-commit fires (parallel)
+       │
+       ├── Go files staged? ──────────────────────────────────────┐
+       │   1. goimports -w {staged_files}   ← auto-fix formatting │
+       │   2. git add {staged_files}        ← re-stage fixed files │
+       │   3. golangci-lint (staged only)   ← block on real errors │
+       │                                                           │
+       ├── TS/TSX/JSON/CSS files staged? ─────────────────────────┤
+       │   1. prettier --write {staged_files}  ← auto-fix style   │
+       │   2. eslint --fix {staged_files}      ← auto-fix lint    │
+       │   3. git add {staged_files}           ← re-stage fixed   │
+       └──────────────────────────────────────────────────────────┘
+       │
+       ▼
+  All hooks pass? ──No──► Commit blocked (unfixable lint error — agent fixes and retries)
+       │
+      Yes
+       │
+       ▼
+  Commit succeeds (code is auto-formatted)
+  ```
+
+  **What each tool auto-fixes vs blocks on:**
+
+  | Tool | Auto-fixes | Blocks commit on |
+  |------|-----------|-----------------|
+  | `goimports` | Import ordering/grouping, all gofmt formatting | Nothing — always succeeds |
+  | `golangci-lint` | Nothing — read-only | Unused vars, unchecked errors, type issues |
+  | `prettier` | Quotes, semicolons, indentation, line width | Nothing — always succeeds |
+  | `eslint --fix` | Some rules (unused imports, simple fixes) | Rules that can't be auto-fixed |
+
+  **Why this matters for AI agents:** The agent writes code without worrying about formatting. On `git commit`, hooks auto-fix style in ~2s. If there's a real lint error (unused variable, etc.), the commit fails immediately — the agent fixes it right there instead of discovering it minutes later via CI.
+
+  **CI as safety net:** If hooks are bypassed (`--no-verify`), CI catches it — backend runs `goimports -l` (fail on unformatted), frontend runs `prettier --check` (fail on unformatted).
+
+  **Setup for new contributor/agent:**
+  ```bash
+  make setup   # npm install + go mod download + lefthook install
+  ```
+  One command — hooks are active for all future commits.
 
 ---
 
@@ -358,6 +482,7 @@ apply/
     7. Register background workers (none for Phase 1)
     8. Start HTTP server + signal listener → graceful shutdown
   - For Phase 1: steps 4, 5, 7 are stubs or no-ops
+  - Parse CLI flags: `-migrate-only` (run migrations then exit) and `-migrate-down` (rollback migrations then exit) — used by `make migrate` / `make migrate-down` targets
   - Use `log/slog` for structured logging throughout
   - Graceful shutdown on `SIGINT`/`SIGTERM` per architecture doc
 
@@ -403,6 +528,10 @@ apply/
   go get github.com/aws/aws-sdk-go-v2/credentials
   go get github.com/google/uuid
   go get github.com/joho/godotenv
+  # Test dependencies
+  go get github.com/testcontainers/testcontainers-go
+  go get github.com/testcontainers/testcontainers-go/modules/postgres
+  go get github.com/alicebob/miniredis/v2
   ```
 
 - [ ] **1B.3** — Create `backend/Makefile`
@@ -433,7 +562,7 @@ apply/
   ci: lint test build
 
   fmt:
-  	$(GO) fmt ./...
+  	goimports -w .
 
   tidy:
   	$(GO) mod tidy
@@ -514,11 +643,17 @@ apply/
     ```
   - Create `frontend/vitest.config.ts`:
     ```ts
+    import path from 'path';
     import { defineConfig } from 'vitest/config';
     import react from '@vitejs/plugin-react';
 
     export default defineConfig({
       plugins: [react()],
+      resolve: {
+        alias: {
+          '@': path.resolve(__dirname, './src'),
+        },
+      },
       test: {
         environment: 'jsdom',
         setupFiles: ['./src/test/setup.ts'],
@@ -705,21 +840,26 @@ apply/
   - `match_notifications_sent` table
 
   **All indexes (from data-model.md Section 2.1 — do not omit any):**
-  - `idx_resumes_user` on `resumes(user_id)`
-  - `idx_jobs_source` on `jobs(source, source_job_id)`
-  - `idx_jobs_posted` on `jobs(posted_at DESC)`
-  - `idx_jobs_expires` on `jobs(expires_at)` WHERE `expires_at IS NOT NULL`
-  - `idx_saved_jobs_user` on `saved_jobs(user_id, saved_at DESC)`
-  - `idx_match_user_score` on `match_scores(user_id, score DESC)`
-  - `idx_applications_user` on `applications(user_id, applied_at DESC)`
-  - `idx_applications_status` on `applications(status)`
-  - `idx_app_notes_app` on `application_notes(application_id, created_at DESC)`
-  - `idx_app_events_app` on `application_events(application_id, created_at DESC)`
-  - `idx_audit_user` on `audit_log(user_id, created_at DESC)`
+  - `idx_resumes_user_id` on `resumes(user_id)`
+  - `idx_jobs_source` on `jobs(source)`
+  - `idx_jobs_active` on `jobs(is_active)` WHERE `is_active = TRUE` (partial)
+  - `idx_jobs_posted_at` on `jobs(posted_at DESC)`
+  - `idx_saved_jobs_user` on `saved_jobs(user_id, created_at DESC)`
+  - `idx_match_scores_user_score` on `match_scores(user_id, score DESC)`
+  - `idx_applications_user_id` on `applications(user_id)`
+  - `idx_applications_status` on `applications(user_id, status)` (composite)
+  - `idx_applications_job_id` on `applications(job_id)`
+  - `idx_applications_submitted` on `applications(user_id, submitted_at)` WHERE `submitted_at IS NOT NULL` (partial)
+  - `idx_app_notes_app_id` on `application_notes(application_id, created_at DESC)`
+  - `idx_app_events_app_id` on `application_events(application_id, created_at DESC)`
+  - `idx_audit_log_user` on `audit_log(user_id)`
+  - `idx_audit_log_action` on `audit_log(action, created_at DESC)`
+  - `idx_audit_log_entity` on `audit_log(entity_type, entity_id)`
+  - `idx_match_scores_job_id` on `match_scores(job_id)` (for cascade delete perf)
   - `idx_match_notif_user` on `match_notifications_sent(user_id, sent_at DESC)`
 
   > **Schema notes:**
-  > - **`employment_pref` CHECK constraint (mandatory):** The `users` table MUST include `CONSTRAINT chk_users_employment_pref CHECK (employment_pref IN ('any', 'full_time', 'contract', 'part_time', 'freelance'))`. This is missing from the data model doc but required for consistency with other enum columns (e.g., `plan_tier`, `seniority`, `remote_pref` all have CHECK constraints). Add it directly in the migration SQL.
+  > - **`employment_pref` CHECK constraint (mandatory):** The `users` table includes the `employment_pref` column (data-model.md line 62) but the data model doc omits a CHECK constraint for it, unlike the other enum-like columns (`plan_tier`, `seniority`, `remote_pref` all have CHECK constraints). Add `CONSTRAINT chk_users_employment_pref CHECK (employment_pref IN ('any', 'full_time', 'contract', 'part_time', 'freelance'))` directly in the migration SQL for consistency. Also update data-model.md to include this constraint.
   > - The `dismissed_jobs` table is referenced in Phase 8 scope but is not yet defined in `data-model.md`. Add the table definition to the data model doc before Phase 8 begins. For Phase 1, do **not** include it in the initial migration — it will be added in a future migration when Phase 8 is implemented.
 
   **`001_initial.down.sql`**:
@@ -1063,10 +1203,15 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
         - name: Download dependencies
           run: go mod download
 
+        - name: Check formatting
+          run: |
+            go install golang.org/x/tools/cmd/goimports@latest
+            test -z "$(goimports -l .)" || (echo "Run goimports -w ." && goimports -l . && exit 1)
+
         - name: Run linter
-          uses: golangci/golangci-lint-action@v6
+          uses: golangci/golangci-lint-action@v7
           with:
-            version: v2
+            version: v2.11
             working-directory: backend
 
         - name: Run tests
@@ -1117,6 +1262,9 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
         - name: Install dependencies
           run: npm ci
+
+        - name: Check formatting
+          run: npm run format:check
 
         - name: Run linter
           run: npm run lint
@@ -1668,7 +1816,7 @@ All environment variables used in Phase 1:
 
 ```mermaid
 graph TD
-    A["1A: Archive POC + Monorepo Structure"] --> B1["1B.1-4: Backend Scaffold"]
+    A["1A: Archive POC + Monorepo + Hooks"] --> B1["1B.1-4: Backend Scaffold"]
     A --> B5["1B.5: Frontend Scaffold"]
     B1 --> C1["1C.1-2: Config Management"]
     C1 --> C3["1C.3-4: Docker Compose"]
@@ -1713,3 +1861,9 @@ graph TD
 - **2026-03-01 (Codex re-review)**: Fixed Vitest `passWithNoTests: true`, AC16 docker build context path, removed `DATABASE_URL` from Vercel instructions, corrected Fly.io top-level check description to monitoring/alerting (not restart), aligned note terminology with `[checks.liveness]` syntax.
 - **2026-03-02 (Claude re-review)**: Verified plan against design docs. Fixed: explicitly listed all 12 indexes in 1D.2 migration requirements, made `employment_pref` CHECK constraint mandatory (not just a note), added health check dedicated context clarification (2s, not request context), added shutdown flag wiring detail in 1E.11, added step 1F.0 to verify clean workflows dir, improved `MustLoad()` validation description, added migration URL scheme gotcha to notes. Enhanced 1G.5 with comprehensive developer-facing Fly.io and Vercel setup guides (signup, pricing, CLI, troubleshooting, docs links).
 - **2026-03-02 (Claude fresh-start revision)**: Restructured 1A for clean slate approach. Moved archive step to 1A.1 (first step) — archives ALL POC artifacts at root (go.mod, go.sum, cmd/, Makefile, .golangci.yml, ci.yml, 5 POC-era markdown docs, README.md) into `archive/`. Renumbered 1A.2–1A.6 (backend dir, frontend dir, .gitignore, .env.example, Makefile). Updated all cross-references. Target directory tree now shows archive/ contents and all Phase 1 output files (Dockerfile, fly.toml, vitest.config.ts, etc.).
+- **2026-03-07 (Codex dual-pass review)**: Cross-checked plan against all referenced design docs (data-model.md, architecture.md, phased-delivery.md, NFRs) and reviewed internal consistency. **Fixes applied:**
+  1. **Index list rewritten (1D.2)**: Previous list had 12 indexes with widespread errors — wrong names (e.g., `idx_resumes_user` → `idx_resumes_user_id`), wrong columns (e.g., `idx_jobs_source` listed as composite but is single-column, `idx_applications_status` listed as single-column but is composite `(user_id, status)`, `idx_saved_jobs_user` referenced nonexistent `saved_at` column instead of `created_at`, `idx_applications_user` referenced nonexistent `applied_at`), and one fabricated index (`idx_jobs_expires` — does not exist in data model). Replaced with all 17 indexes from data-model.md Section 2.1 schema, using exact names and columns.
+  2. **6 missing indexes added**: `idx_jobs_active` (partial), `idx_applications_job_id`, `idx_applications_submitted` (partial), `idx_match_scores_job_id`, `idx_audit_log_action`, `idx_audit_log_entity`.
+  3. **Test dependencies added to 1B.2**: `testcontainers-go` (needed for 1D.4 Postgres integration tests) and `miniredis/v2` (needed for 1D.6 Redis unit tests) were referenced in later steps but missing from the dependency install list.
+  4. **`employment_pref` note clarified (1D.2)**: Updated note to clarify the column exists in data-model.md but the CHECK constraint is missing (unlike peer enum columns). Added action to update data-model.md alongside the migration.
+- **2026-03-07 (tooling additions)**: Added step 1A.7 — lefthook git hooks with auto-formatting (goimports for Go, prettier for frontend) and lint on pre-commit. Added `goimports` format check to backend CI, `prettier --check` to frontend CI. Updated root + backend Makefiles with `fmt` targets. Added `.prettierrc` and `lefthook.yml` to directory tree. Minor fixes: updated date to 2026-03-07, added `npm test` to root `make ci`, documented `-migrate-only`/`-migrate-down` CLI flags in 1B.1, added Vitest `@/*` path alias config.
