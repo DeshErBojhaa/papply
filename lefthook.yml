@@ -1,0 +1,15 @@
+pre-commit:
+  parallel: true
+  commands:
+    go-format:
+      glob: "backend/**/*.go"
+      run: cd backend && goimports -w {staged_files} && git add {staged_files}
+    go-lint:
+      glob: "backend/**/*.go"
+      run: cd backend && golangci-lint run --config .golangci.yml --new-from-rev=HEAD {staged_files}
+    frontend-format:
+      glob: "frontend/**/*.{ts,tsx,js,jsx,json,css,md}"
+      run: cd frontend && npx prettier --write {staged_files} && git add {staged_files}
+    frontend-lint:
+      glob: "frontend/**/*.{ts,tsx}"
+      run: cd frontend && npx eslint --fix {staged_files} && git add {staged_files}
