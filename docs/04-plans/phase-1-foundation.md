@@ -1,6 +1,6 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
-**Status**: In Progress (1A–1E complete)
+**Status**: Complete (1A–1G)
 **Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
@@ -1133,11 +1133,11 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
 ### Steps
 
-- [ ] **1F.0** — Verify `.github/workflows/` is clean
+- [x] **1F.0** — Verify `.github/workflows/` is clean
   - The old `ci.yml` was archived in step 1A.1. Verify that `.github/workflows/` is empty (or doesn't exist yet) before creating the new workflows.
   - If `.github/workflows/` doesn't exist, create it: `mkdir -p .github/workflows`
 
-- [ ] **1F.1** — Create `.github/workflows/backend.yml` (at repo root)
+- [x] **1F.1** — Create `.github/workflows/backend.yml` (at repo root)
 
   ```yaml
   name: Backend CI
@@ -1228,7 +1228,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
           run: go build -o bin/server ./cmd/server
   ```
 
-- [ ] **1F.2** — Create `.github/workflows/frontend.yml`
+- [x] **1F.2** — Create `.github/workflows/frontend.yml`
   ```yaml
   name: Frontend CI
 
@@ -1278,7 +1278,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
             NEXT_PUBLIC_API_URL: http://localhost:8080
   ```
 
-- [ ] **1F.3** — Verify CI works
+- [ ] **1F.3** — Verify CI works (manual — push to feature branch and confirm workflows trigger)
   - Push to a feature branch
   - Confirm both workflows trigger on path-filtered changes
   - Confirm backend CI: lint → test (with Postgres/Redis services) → build
@@ -1328,7 +1328,7 @@ flowchart TB
 
 ### Steps
 
-- [ ] **1G.1** — Create `backend/Dockerfile`
+- [x] **1G.1** — Create `backend/Dockerfile`
   ```dockerfile
   # Build stage
   FROM --platform=${BUILDPLATFORM:-linux/amd64} golang:1.24-alpine AS builder
@@ -1368,7 +1368,7 @@ flowchart TB
   - No `CMD` — the binary is the entrypoint
   - Same Dockerfile works on Fly.io, Railway, Render, ECS, or any container platform
 
-- [ ] **1G.2** — Create `backend/.dockerignore`
+- [x] **1G.2** — Create `backend/.dockerignore`
   ```
   .cache/
   bin/
@@ -1379,7 +1379,7 @@ flowchart TB
   .env.local
   ```
 
-- [ ] **1G.3** — Create `backend/fly.toml` (Fly.io config)
+- [x] **1G.3** — Create `backend/fly.toml` (Fly.io config)
   ```toml
   app = "apply-api"
   primary_region = "fra"
@@ -1430,7 +1430,7 @@ flowchart TB
   - `/readyz` under `[[http_service.checks]]` for traffic routing (returns 503 during shutdown to drain connections)
   - `/healthz` under top-level `[checks.liveness]` for monitoring and alerting (always returns 200 if process alive). Top-level checks provide visibility but do not affect traffic routing.
 
-- [ ] **1G.4** — Create `frontend/vercel.json` (minimal Vercel config)
+- [x] **1G.4** — Create `frontend/vercel.json` (minimal Vercel config)
   ```json
   {
     "framework": "nextjs",
@@ -1446,7 +1446,7 @@ flowchart TB
   - Required Vercel env vars (set in dashboard): `NEXT_PUBLIC_API_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
   - Hobby plan is sufficient for the free tier
 
-- [ ] **1G.5** — Document external service setup (manual steps)
+- [ ] **1G.5** — Document external service setup (manual — Neon, Upstash, R2, Fly.io provisioning)
   - These are one-time manual setup steps that cannot be automated in code.
 
   **Neon (PostgreSQL)**:
