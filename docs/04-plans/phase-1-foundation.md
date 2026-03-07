@@ -24,7 +24,7 @@
 > - **Frontend**: Next.js 14+ (App Router), shadcn/ui, Tailwind CSS, TanStack Query
 > - **Database**: PostgreSQL (Neon, Frankfurt), Redis (Upstash)
 > - **File Storage**: Cloudflare R2 (S3-compatible)
-> - **Deployment**: Fly.io (backend), Vercel (frontend)
+> - **Deployment**: Northflank (backend, Frankfurt, free Developer Sandbox) / Vercel (frontend, free Hobby plan). Full hosting comparison: `docs/04-plans/forge_raw/hosting_research_v3_final.md`
 > - **CI/CD**: GitHub Actions
 > - **Monorepo**: `backend/` (Go) + `frontend/` (Next.js) at repo root
 > - **Config**: Environment variables only — no config files, no hardcoded values
@@ -123,7 +123,7 @@ apply/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── .golangci.yml
-│   └── fly.toml
+│   └── .env.example            # Template for local environment variables
 ├── frontend/                       # Next.js frontend (NEW — created in 1A.3)
 │   ├── src/
 │   │   ├── app/
@@ -1100,7 +1100,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 - [x] **1E.11** — Create `backend/internal/server/server.go` (HTTP server setup)
   - Constructs chi router with middleware in correct order
   - Registers health check routes (outside middleware that requires auth)
-  - **Shutdown flag wiring**: The server owns a `shutdownFlag *atomic.Bool` that is shared with the health handler. During construction, pass the same pointer to the health handler (via struct field or constructor param). On signal receipt, the server sets this flag to `true` before initiating HTTP shutdown — this causes `/readyz` to return 503 immediately, draining traffic at the load balancer level (Fly.io checks `/readyz`).
+  - **Shutdown flag wiring**: The server owns a `shutdownFlag *atomic.Bool` that is shared with the health handler. During construction, pass the same pointer to the health handler (via struct field or constructor param). On signal receipt, the server sets this flag to `true` before initiating HTTP shutdown — this causes `/readyz` to return 503 immediately, draining traffic at the load balancer level (Northflank checks `/readyz`).
   - Starts HTTP server with graceful shutdown per architecture doc Section 2.1:
 
   **Shutdown sequence (Phase 1 phases):**
@@ -1288,7 +1288,9 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
 ## Sub-Phase 1G: Deployment Configuration
 
-**Goal**: Dockerized backend for Fly.io, Vercel config for frontend, Neon database provisioned.
+**Goal**: Dockerized backend for Northflank, Vercel config for frontend, Neon database provisioned.
+
+> **Note on hosting choice**: Fly.io no longer offers a free tier for new organizations (discontinued October 2024). Northflank was selected as the replacement after evaluating 7+ platforms. See `docs/04-plans/forge_raw/hosting_research_v3_final.md` for the full comparison.
 
 ### Architecture Diagram — Deployment
 
@@ -1302,8 +1304,10 @@ flowchart TB
         FE[Next.js Frontend]
     end
 
-    subgraph Fly["Fly.io (Frankfurt)"]
+    subgraph Northflank["Northflank (Frankfurt)"]
         BE[Go Backend<br/>Docker Container]
+        CJ1[Cron Job 1<br/>Job Ingestion]
+        CJ2[Cron Job 2<br/>Digest Workers]
     end
 
     subgraph Neon["Neon (Frankfurt)"]
@@ -1324,6 +1328,8 @@ flowchart TB
     BE -->|pgx| PG
     BE -->|redis| RD
     BE -->|S3 API| R2
+    CJ1 -->|HTTP trigger| BE
+    CJ2 -->|HTTP trigger| BE
 ```
 
 ### Steps
@@ -1360,13 +1366,13 @@ flowchart TB
 
   **Design notes:**
   - Multi-stage build: Go build in builder, copy binary to minimal Alpine
-  - Uses `BUILDPLATFORM` / `TARGETOS` / `TARGETARCH` build args for portability. Defaults to `linux/amd64` (Fly.io). Override for other platforms: `docker build --platform linux/arm64 .`
+  - Uses `BUILDPLATFORM` / `TARGETOS` / `TARGETARCH` build args for portability. Defaults to `linux/amd64`. Override for other platforms: `docker build --platform linux/arm64 .`
   - `CGO_ENABLED=0` for static binary — no glibc dependency
   - `-mod=readonly` prevents accidental dependency changes during build
   - `ca-certificates` for HTTPS calls to external services
   - `tzdata` for timezone-aware operations
   - No `CMD` — the binary is the entrypoint
-  - Same Dockerfile works on Fly.io, Railway, Render, ECS, or any container platform
+  - Same Dockerfile works on Northflank, Koyeb, Render, ECS, or any container platform
 
 - [x] **1G.2** — Create `backend/.dockerignore`
   ```
@@ -1379,56 +1385,28 @@ flowchart TB
   .env.local
   ```
 
-- [x] **1G.3** — Create `backend/fly.toml` (Fly.io config)
-  ```toml
-  app = "apply-api"
-  primary_region = "fra"
+- [ ] **1G.3** — Configure Northflank service (replaces `fly.toml`)
 
-  [build]
+  Northflank uses dashboard/API configuration, not a config file in the repo. The equivalent settings:
 
-  [http_service]
-    internal_port = 8080
-    force_https = true
-    auto_stop_machines = "stop"
-    auto_start_machines = true
-    min_machines_running = 0
+  | Fly.io (`fly.toml`) | Northflank equivalent |
+  |---|---|
+  | `app = "apply-api"` | Service name in dashboard |
+  | `primary_region = "fra"` | Region: `europe-west-frankfurt` |
+  | `internal_port = 8080` | Exposed port: 8080 |
+  | `auto_stop_machines = "stop"` | N/A — Northflank free sandbox is always-on (no sleep) |
+  | `min_machines_running = 0` | N/A — always 1 instance running |
+  | Health checks | Configure in service settings (see setup guide below) |
+  | `[env]` section | Environment variables in Northflank dashboard |
+  | `fly secrets set` | Northflank secret environment variables (encrypted) |
 
-    [http_service.concurrency]
-      type = "connections"
-      hard_limit = 250
-      soft_limit = 200
+  **Key difference from Fly.io**: No config file in the repo. All configuration lives in Northflank's dashboard or can be managed via their CLI/API. This is a **pro** — no platform-specific files in the codebase.
 
-  # Readiness check — used for traffic routing. Returns 503 during shutdown to drain traffic.
-  [[http_service.checks]]
-    grace_period = "10s"
-    interval = "15s"
-    method = "GET"
-    path = "/readyz"
-    timeout = "5s"
+  **Health check configuration** (set in Northflank dashboard):
+  - **Readiness**: `GET /readyz` — port 8080, interval 15s, timeout 5s
+  - **Liveness**: `GET /healthz` — port 8080, interval 30s, timeout 5s
 
-  # Liveness monitoring — top-level named check for visibility/alerting (not traffic routing)
-  [checks]
-    [checks.liveness]
-      grace_period = "30s"
-      interval = "30s"
-      method = "GET"
-      path = "/healthz"
-      port = 8080
-      timeout = "5s"
-      type = "http"
-
-  [env]
-    PORT = "8080"
-    ENVIRONMENT = "production"
-    LOG_LEVEL = "info"
-  ```
-
-  **Notes:**
-  - `auto_stop_machines = "stop"` with `min_machines_running = 0` — machine stops when idle (free tier optimization)
-  - Secrets (DATABASE_URL, REDIS_URL, etc.) are set via `fly secrets set` — never in fly.toml
-  - `primary_region = "fra"` — Frankfurt, co-located with Neon database
-  - `/readyz` under `[[http_service.checks]]` for traffic routing (returns 503 during shutdown to drain connections)
-  - `/healthz` under top-level `[checks.liveness]` for monitoring and alerting (always returns 200 if process alive). Top-level checks provide visibility but do not affect traffic routing.
+  If you previously created `backend/fly.toml`, archive or delete it — it's no longer needed.
 
 - [x] **1G.4** — Create `frontend/vercel.json` (minimal Vercel config)
   ```json
@@ -1446,186 +1424,259 @@ flowchart TB
   - Required Vercel env vars (set in dashboard): `NEXT_PUBLIC_API_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
   - Hobby plan is sufficient for the free tier
 
-- [ ] **1G.5** — Document external service setup (manual — Neon, Upstash, R2, Fly.io provisioning)
+- [ ] **1G.5** — Document external service setup (manual — Neon, Upstash, R2, Northflank provisioning)
   - These are one-time manual setup steps that cannot be automated in code.
 
   **Neon (PostgreSQL)**:
   1. Create project at neon.tech → region: Frankfurt (eu-central-1)
   2. Note the connection string (use non-pooled for migrations, pooled for runtime)
-  3. Set as `DATABASE_URL` in Fly.io secrets only (frontend does not access the database directly)
+  3. Set as `DATABASE_URL` in Northflank environment variables (frontend does not access the database directly)
 
   **Upstash (Redis)**:
   1. Create database at upstash.com → region: Frankfurt
   2. Note the connection URL (with password)
-  3. Set as `REDIS_URL` in Fly.io secrets
+  3. Set as `REDIS_URL` in Northflank environment variables
 
   **Cloudflare R2**:
   1. Create bucket `apply-files` in Cloudflare dashboard
   2. Generate R2 API token with read/write access
   3. Note endpoint, access key, secret key
-  4. Set as `R2_ENDPOINT`, `R2_ACCESS_KEY`, `R2_SECRET_KEY` in Fly.io secrets
+  4. Set as `R2_ENDPOINT`, `R2_ACCESS_KEY`, `R2_SECRET_KEY` in Northflank environment variables
 
   ---
 
   <!-- ============================================================
-       DEVELOPER REFERENCE: Fly.io Setup Guide
+       DEVELOPER REFERENCE: Northflank Setup Guide
        This section is for the human developer to read and follow
        manually. It is NOT intended for AI agent implementation.
        ============================================================ -->
 
-  ### Fly.io — Developer Setup Guide
+  ### Northflank — Developer Setup Guide
 
-  > **For the developer**: This is a walkthrough for setting up Fly.io from scratch. Read through it before starting. AI agents should skip this section — the actionable steps are in the checklist items above.
+  > **For the developer**: This is a walkthrough for setting up Northflank from scratch. Read through it before starting. AI agents should skip this section — the actionable steps are in the checklist items above.
 
-  #### What is Fly.io?
-  Fly.io is a platform for running Docker containers close to users. It deploys your container image to lightweight VMs (called "Machines") in datacenters worldwide. For this project, we use a single region (Frankfurt) co-located with our Neon Postgres database.
+  #### What is Northflank?
+  Northflank is a PaaS for deploying Docker containers, databases, and cron jobs. It builds your Dockerfile in the cloud, deploys containers to managed infrastructure, and provides a dashboard for monitoring, logs, and environment variables. For this project, we use the free Developer Sandbox tier in the Frankfurt region, co-located with our Neon Postgres database.
+
+  #### Why Northflank (not Fly.io)?
+  Fly.io discontinued its free tier for new organizations in October 2024. After evaluating 7+ alternatives, Northflank was selected because:
+  - **Truly always-on** — no sleep, no scale-to-zero on the free sandbox (critical for background workers)
+  - **Frankfurt region** — co-located with Neon Postgres
+  - **No credit card** required
+  - **2 free services + 2 cron jobs** — room to grow
+  - Full comparison: `docs/04-plans/forge_raw/hosting_research_v3_final.md`
 
   #### Pricing (as of 2026)
-  - **Free tier** ("Hobby" plan): includes up to 3 shared-CPU VMs, 256MB RAM each, 3GB persistent storage. Sufficient for this project.
-  - **Pay-as-you-go**: You only pay for resources used. Machines that auto-stop incur no compute charges while stopped.
-  - Credit card required at signup (even for free tier).
-  - Full pricing: https://fly.io/docs/about/pricing/
+  - **Developer Sandbox** (free): 2 services (0.1 vCPU, 256MB RAM each), 2 cron jobs, 1 database addon (0.1 vCPU, 256MB, 4GB disk), 2GB persistent storage. Always-on, no sleep. Sufficient for this project.
+  - **Starter** ($10/month): More resources, multiple regions, priority builds.
+  - No credit card required for the free sandbox.
+  - Full pricing: https://northflank.com/pricing
 
   #### Account Setup
-  1. Go to https://fly.io/app/sign-up
-  2. Sign up with GitHub (recommended — links to your repo) or email
-  3. Verify email if signing up with email
-  4. Add a credit card (required even for free tier — you won't be charged if you stay within limits)
-  5. Your default "personal" organization is created automatically
+  1. Go to https://app.northflank.com/signup
+  2. **Sign up with GitHub** (recommended — enables automatic builds from your repo)
+  3. Verify email if prompted
+  4. You'll land on your Northflank dashboard — your free Developer Sandbox is active immediately
 
-  #### Install the CLI (`flyctl`)
+  #### Install the CLI (optional — dashboard is sufficient)
   ```bash
   # macOS (Homebrew)
-  brew install flyctl
+  brew install northflank/tap/northflank
 
-  # Linux / WSL
-  curl -L https://fly.io/install.sh | sh
+  # npm (cross-platform)
+  npm i -g @northflank/cli
 
   # Verify installation
-  fly version
+  northflank version
   ```
 
-  #### Authentication
-  ```bash
-  # Opens browser for OAuth login
-  fly auth login
+  > The CLI is optional. Everything can be done via the dashboard. The CLI is useful for scripting and CI/CD integration.
 
-  # Verify you're logged in
-  fly auth whoami
-  ```
-
-  #### Create the App
+  #### Authentication (CLI)
   ```bash
-  # Create app (name must be globally unique on Fly.io)
-  # If "apply-api" is taken, try "apply-api-<yourusername>"
-  fly apps create apply-api --org personal
+  # Generate an API token in the dashboard: Account → API → Create Token
+  northflank login --token <your-api-token>
 
   # Verify
-  fly apps list
+  northflank whoami
   ```
 
-  #### Set Secrets (Environment Variables)
-  Fly.io secrets are encrypted and injected as env vars at runtime. They are NOT stored in `fly.toml`.
+  #### Create a Project
+  1. In the dashboard, click **"Create Project"**
+  2. Name: `apply` (or `apply-api`)
+  3. Region: **Frankfurt** (`europe-west-frankfurt`)
+  4. This project will contain your build, services, and cron jobs
+
   ```bash
-  # Set all secrets at once (triggers a deploy if app is already deployed)
-  # Replace placeholder values with real credentials from Neon, Upstash, Cloudflare
-  fly secrets set \
-    DATABASE_URL="postgres://..." \
-    REDIS_URL="rediss://default:...@....upstash.io:6379" \
-    JWT_SECRET="$(openssl rand -base64 32)" \
-    NEXTAUTH_URL="https://apply.vercel.app" \
-    FRONTEND_URL="https://apply.vercel.app" \
-    R2_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com" \
-    R2_ACCESS_KEY="..." \
-    R2_SECRET_KEY="..." \
-    R2_BUCKET="apply-files" \
-    EMAIL_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-
-  # View which secrets are set (values are NOT shown)
-  fly secrets list
-
-  # Update a single secret
-  fly secrets set JWT_SECRET="new-value"
-
-  # Remove a secret
-  fly secrets unset SOME_KEY
+  # CLI equivalent
+  northflank create project --name apply --region europe-west-frankfurt
   ```
+
+  #### Connect GitHub Repository
+  1. Go to **Project → Settings → Git**
+  2. Click **"Connect GitHub"** and authorize the Northflank GitHub app
+  3. Select the `DeshErBojhaa/apply` repository
+
+  #### Create a Build
+  1. Go to **Project → Builds → Create Build**
+  2. Configure:
+     - **Name**: `backend-build`
+     - **Repository**: `DeshErBojhaa/apply`
+     - **Branch**: `main`
+     - **Build type**: Dockerfile
+     - **Dockerfile path**: `backend/Dockerfile`
+     - **Context path**: `backend/`
+     - **Auto-build**: Enable (builds on every push to `main`)
+  3. Click **"Create"** — the first build triggers immediately
+
+  ```bash
+  # CLI equivalent
+  northflank create build \
+    --project apply \
+    --name backend-build \
+    --repo DeshErBojhaa/apply \
+    --branch main \
+    --dockerfile backend/Dockerfile \
+    --context backend/ \
+    --auto-build
+  ```
+
+  > **Build minutes**: The free sandbox includes build minutes. At ~3-5 min/build, you get roughly 100+ builds/month. Check your usage in the dashboard under Project → Usage.
+
+  #### Create the Web Service
+  1. Go to **Project → Services → Create Service**
+  2. Configure:
+     - **Name**: `apply-api`
+     - **Type**: Combined (build + run)
+     - **Build**: Select `backend-build` from above
+     - **Instance**: Free Sandbox (0.1 vCPU, 256MB RAM)
+     - **Region**: `europe-west-frankfurt` (should be inherited from project)
+     - **Port**: `8080` (HTTP)
+     - **Health check path**: `/healthz`
+  3. Click **"Create"** — deploys automatically after the build completes
+
+  ```bash
+  # CLI equivalent
+  northflank create service \
+    --project apply \
+    --name apply-api \
+    --build backend-build \
+    --port 8080 \
+    --port-protocol HTTP
+  ```
+
+  #### Set Environment Variables
+  Northflank environment variables are encrypted at rest and injected at runtime, similar to Fly.io secrets.
+
+  1. Go to **Project → Services → apply-api → Environment**
+  2. Add the following variables:
+
+  | Variable | Value | Type |
+  |----------|-------|------|
+  | `DATABASE_URL` | `postgres://...` (from Neon) | Secret |
+  | `REDIS_URL` | `rediss://default:...@....upstash.io:6379` (from Upstash) | Secret |
+  | `JWT_SECRET` | `<run: openssl rand -base64 32>` | Secret |
+  | `FRONTEND_URL` | `https://<your-vercel-domain>.vercel.app` | Variable |
+  | `R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | Variable |
+  | `R2_ACCESS_KEY` | `...` (from Cloudflare) | Secret |
+  | `R2_SECRET_KEY` | `...` (from Cloudflare) | Secret |
+  | `R2_BUCKET` | `apply-files` | Variable |
+  | `EMAIL_ENCRYPTION_KEY` | `<run: openssl rand -base64 32>` | Secret |
+  | `PORT` | `8080` | Variable |
+  | `ENVIRONMENT` | `production` | Variable |
+  | `LOG_LEVEL` | `info` | Variable |
+
+  3. Click **"Update & Restart"** — the service restarts with the new variables
 
   > **Important**: `REDIS_URL` from Upstash uses `rediss://` (with double 's') for TLS. Do NOT strip the extra 's'.
 
-  #### Deploy
-  ```bash
-  # From the backend/ directory (where fly.toml lives)
-  cd backend
-  fly deploy
+  > **Tip**: You can also use Northflank's "Secret Groups" to share secrets across multiple services. This is useful if you later separate API and workers into two services.
 
-  # Watch build logs — Fly.io builds the Dockerfile remotely
-  # First deploy takes ~2-3 minutes (Docker layer cache speeds up subsequent deploys)
-  ```
+  #### Configure Health Checks
+  1. Go to **Project → Services → apply-api → Health Checks**
+  2. Configure:
+     - **Readiness probe**: HTTP GET `/readyz`, port 8080, initial delay 10s, interval 15s, timeout 5s
+     - **Liveness probe**: HTTP GET `/healthz`, port 8080, initial delay 30s, interval 30s, timeout 5s
+  3. Save
+
+  #### Set Up Cron Jobs (Optional — for scheduled job ingestion)
+  Northflank includes 2 free cron jobs on the sandbox tier. These can trigger your backend's ingestion endpoint on a schedule.
+
+  1. Go to **Project → Jobs → Create Job**
+  2. Configure:
+     - **Name**: `job-ingestion-trigger`
+     - **Type**: Cron
+     - **Schedule**: `0 */6 * * *` (every 6 hours — adjust as needed)
+     - **Command**: `curl -s -X POST https://<your-service>.northflank.app/api/internal/ingest`
+     - Or use a minimal Docker image like `curlimages/curl` with the curl command
+  3. Repeat for a second cron job if needed (e.g., digest generation)
+
+  > **Why external triggers?** Even on an always-on platform, services can restart during deploys or maintenance. An external cron trigger ensures jobs fire regardless. The backend should still have catch-up logic (check "last successful run" on startup).
 
   #### Verify Deployment
   ```bash
-  # Check app status
-  fly status
+  # Your service URL is shown in the Northflank dashboard under the service's "Ports" section
+  # Format: https://<service-name>--<project-name>--<random>.code.run
+  # Or use a custom domain (see below)
 
-  # Check health (should show "passing" for both liveness and readiness)
-  fly checks list
+  # Health check
+  curl https://<your-service-url>/healthz
+  # Should return: {"ok":true,"version":"..."}
 
-  # Hit the health endpoint directly
-  curl https://apply-api.fly.dev/healthz
-
-  # View logs (streaming)
-  fly logs
-
-  # View logs (last 100 lines)
-  fly logs --no-tail
+  # Readiness check
+  curl https://<your-service-url>/readyz
+  # Should return: {"status":"ready","checks":{...}}
   ```
+
+  You can also check health from the dashboard:
+  - **Project → Services → apply-api → Runtime** — shows running instances, CPU/memory usage
+  - **Project → Services → apply-api → Logs** — streaming logs
 
   #### Useful Day-to-Day Commands
   ```bash
-  # SSH into the running machine (for debugging)
-  fly ssh console
+  # View service status
+  northflank get service --project apply --name apply-api
 
-  # Open a proxy to the app (useful for local testing against deployed services)
-  fly proxy 8080:8080
+  # View logs (streaming)
+  northflank logs --project apply --service apply-api --follow
 
-  # Scale to zero (machine stops, restarts on first request)
-  # This is already configured in fly.toml via auto_stop_machines
-  fly scale count 0
+  # Restart the service
+  northflank restart service --project apply --name apply-api
 
-  # Force restart
-  fly apps restart apply-api
+  # Trigger a new build manually
+  northflank trigger build --project apply --name backend-build
 
-  # View machine details
-  fly machine list
-
-  # Check resource usage
-  fly scale show
+  # List environment variables (values hidden for secrets)
+  northflank get env --project apply --service apply-api
   ```
+
+  Or use the dashboard — most developers prefer it for day-to-day operations.
 
   #### Custom Domain (optional, can do later)
-  ```bash
-  # Allocate a shared IPv4 (free) and dedicated IPv6
-  fly ips allocate-v4 --shared
-  fly ips allocate-v6
-
-  # Add custom domain
-  fly certs create api.yourdomain.com
-
-  # Then add CNAME record: api.yourdomain.com → apply-api.fly.dev
-  ```
+  1. Go to **Project → Services → apply-api → Ports**
+  2. Click **"Add Domain"**
+  3. Enter your domain (e.g., `api.yourdomain.com`)
+  4. Northflank provides a CNAME target — add a CNAME record in your DNS:
+     ```
+     api.yourdomain.com → <provided-cname>.northflank.app
+     ```
+  5. SSL certificate is provisioned automatically via Let's Encrypt
+  6. The free sandbox supports up to 5 custom domains
 
   #### Troubleshooting
-  - **Deploy fails with "no machines"**: Run `fly machine list`. If empty, run `fly deploy` again — first deploy creates the machine.
-  - **Health check failing**: Check `fly logs` for startup errors. Common: missing secrets, database connection refused.
-  - **Machine keeps restarting**: Check `fly logs` — likely a panic or config error at startup.
-  - **Slow cold starts**: Expected with `auto_stop_machines`. First request after idle takes ~2-5 seconds (VM boot + app start). Acceptable for a side project.
+  - **Build fails**: Check build logs in **Project → Builds → backend-build → Build History**. Common: Dockerfile syntax, missing go.sum, dependency resolution.
+  - **Service won't start**: Check runtime logs in **Project → Services → apply-api → Logs**. Common: missing env vars, database connection refused, port mismatch.
+  - **Health check failing**: Verify the health check path and port match your app configuration. Check logs for startup errors.
+  - **Out of memory (256MB)**: Monitor memory in the dashboard. Go binaries are typically ~50-100MB at runtime. If you consistently hit 256MB, consider optimizing or upgrading to a paid tier.
+  - **Build minutes exhausted**: Check **Project → Usage**. Reduce build frequency or optimize Dockerfile caching (the existing multi-stage build with `go mod download` as a separate layer already helps).
 
   #### Documentation
-  - Getting started: https://fly.io/docs/getting-started/
-  - flyctl reference: https://fly.io/docs/flyctl/
-  - Secrets management: https://fly.io/docs/reference/secrets/
-  - Health checks: https://fly.io/docs/reference/configuration/#services-http_checks
+  - Getting started: https://northflank.com/docs/v1/application/getting-started
+  - CLI reference: https://northflank.com/docs/v1/api/cli
+  - Environment variables: https://northflank.com/docs/v1/application/environment/environment-variables
+  - Health checks: https://northflank.com/docs/v1/application/run/health-checks
+  - Cron jobs: https://northflank.com/docs/v1/application/run/jobs
+  - Regions: https://northflank.com/docs/v1/application/run/deploy-to-a-region
 
   ---
 
@@ -1667,7 +1718,7 @@ flowchart TB
   4. **Environment Variables** (add these before first deploy):
      | Variable | Value | Environment |
      |----------|-------|-------------|
-     | `NEXT_PUBLIC_API_URL` | `https://apply-api.fly.dev` (your Fly.io URL) | Production, Preview, Development |
+     | `NEXT_PUBLIC_API_URL` | `https://<your-northflank-service-url>` (from Northflank dashboard → Service → Ports) | Production, Preview, Development |
      | `NEXTAUTH_SECRET` | `<run: openssl rand -base64 32>` | Production, Preview |
      | `NEXTAUTH_URL` | `https://<your-vercel-domain>.vercel.app` | Production |
 
@@ -1743,8 +1794,10 @@ flowchart TB
     ```bash
     #!/bin/bash
     set -euo pipefail
-    cd "$(dirname "$0")/../backend"
-    fly deploy
+    echo "Backend deploys automatically via Northflank Git integration."
+    echo "Push to main branch to trigger build and deployment."
+    echo ""
+    echo "Manual trigger: northflank trigger build --project apply --name backend-build"
     ```
   - `scripts/deploy-frontend.sh`:
     ```bash
@@ -1754,11 +1807,19 @@ flowchart TB
     echo "Push to main branch to trigger deployment."
     ```
 
+  > **Note**: Unlike Fly.io which required `fly deploy` for manual deployments, Northflank auto-deploys on push to `main`. Both backend (Northflank) and frontend (Vercel) are fully Git-integrated.
+
 - [ ] **1G.7** — Add GitHub Actions deploy workflow (optional, can be Phase 2)
-  - `.github/workflows/deploy.yml` — triggers on push to `main` after CI passes
-  - Deploys backend to Fly.io via `flyctl deploy`
+  - With Northflank's Git integration, CI/CD deploy workflows are less critical — pushes to `main` auto-deploy.
+  - If explicit control is needed, use the Northflank CLI in a GitHub Action:
+    ```yaml
+    - name: Deploy backend
+      run: northflank trigger build --project apply --name backend-build
+      env:
+        NORTHFLANK_API_TOKEN: ${{ secrets.NORTHFLANK_API_TOKEN }}
+    ```
   - Frontend deploys automatically via Vercel's Git integration (no manual action)
-  - This step is optional for Phase 1 — manual `fly deploy` is sufficient initially
+  - This step is optional for Phase 1 — auto-deploy on push is sufficient initially
 
 ---
 
@@ -1808,7 +1869,7 @@ All environment variables used in Phase 1:
 | `NEXT_PUBLIC_API_URL` | Yes | — | Frontend | Backend API base URL |
 | `NEXTAUTH_SECRET` | Yes | — | Frontend | NextAuth.js session secret (signs JWTs the backend validates) |
 
-> **Auth secret relationship**: `JWT_SECRET` (backend) and `NEXTAUTH_SECRET` (frontend) must be the **same value**. NextAuth.js v5 signs JWTs using `NEXTAUTH_SECRET`. The Go backend validates those JWTs using `JWT_SECRET`. They are separate env vars because each service has its own naming convention, but they must hold the same secret string. In production, generate once with `openssl rand -base64 32` and set in both Fly.io secrets and Vercel env vars.
+> **Auth secret relationship**: `JWT_SECRET` (backend) and `NEXTAUTH_SECRET` (frontend) must be the **same value**. NextAuth.js v5 signs JWTs using `NEXTAUTH_SECRET`. The Go backend validates those JWTs using `JWT_SECRET`. They are separate env vars because each service has its own naming convention, but they must hold the same secret string. In production, generate once with `openssl rand -base64 32` and set in both Northflank environment variables and Vercel env vars.
 
 ---
 
@@ -1838,9 +1899,9 @@ graph TD
 
 1. **Module path**: The Go module is `github.com/DeshErBojhaa/apply/backend` — matches the repo structure.
 
-2. **No hardcoded config**: Every configuration value comes from environment variables. Use `.env` files locally, GitHub Secrets in CI, Fly.io secrets / Vercel env vars in production.
+2. **No hardcoded config**: Every configuration value comes from environment variables. Use `.env` files locally, GitHub Secrets in CI, Northflank environment variables / Vercel env vars in production.
 
-3. **Docker portability**: The Dockerfile produces a standard container image. Fly.io is the initial target, but the same image runs on any container platform (Railway, Render, ECS, etc.).
+3. **Docker portability**: The Dockerfile produces a standard container image. Northflank is the current deployment target, but the same image runs on any container platform (Koyeb, Render, Railway, ECS, etc.).
 
 4. **Migration strategy**: Using `golang-migrate` with embedded SQL files (via `embed.FS`). Migrations run automatically at startup. This is simpler than a separate migration command for Phase 1, but can be extracted later if needed. **Gotcha**: The `databaseURL` passed to golang-migrate must use the `pgx5://` scheme (not `postgres://`). See 1D.3 note for details.
 
@@ -1851,22 +1912,6 @@ graph TD
 7. **Testing pyramid**: Unit tests use mocks/miniredis (no external deps). Integration tests use testcontainers (need Docker). CI runs both. Local development can run `make test-short` without Docker.
 
 8. **Commit strategy**: One commit per logical step. Use conventional commits: `feat(backend): add config loader`, `feat(backend): add postgres connection pool`, etc.
-
----
-
-## Review History
-
-- **2026-03-01 (Claude review)**: Fixed CORS library (→ `rs/cors`), Redis path (→ `store/redis/`), migration runner API, graceful shutdown phases, Fly.io health check separation, Docker platform args, `employment_pref` CHECK constraint note, `EMAIL_ENCRYPTION_KEY` config.
-- **2026-03-01 (Codex review)**: Fixed Vitest setup for frontend tests, `fly.toml` named check syntax (`[checks.liveness]`), removed legacy `vercel.json` env mapping, added optional R2 readiness check, Docker build args for portability, CI shared-path triggers, auth secret relationship documentation, directory tree dedup, workflow file path clarity.
-- **2026-03-01 (Codex re-review)**: Fixed Vitest `passWithNoTests: true`, AC16 docker build context path, removed `DATABASE_URL` from Vercel instructions, corrected Fly.io top-level check description to monitoring/alerting (not restart), aligned note terminology with `[checks.liveness]` syntax.
-- **2026-03-02 (Claude re-review)**: Verified plan against design docs. Fixed: explicitly listed all 12 indexes in 1D.2 migration requirements, made `employment_pref` CHECK constraint mandatory (not just a note), added health check dedicated context clarification (2s, not request context), added shutdown flag wiring detail in 1E.11, added step 1F.0 to verify clean workflows dir, improved `MustLoad()` validation description, added migration URL scheme gotcha to notes. Enhanced 1G.5 with comprehensive developer-facing Fly.io and Vercel setup guides (signup, pricing, CLI, troubleshooting, docs links).
-- **2026-03-02 (Claude fresh-start revision)**: Restructured 1A for clean slate approach. Moved archive step to 1A.1 (first step) — archives ALL POC artifacts at root (go.mod, go.sum, cmd/, Makefile, .golangci.yml, ci.yml, 5 POC-era markdown docs, README.md) into `archive/`. Renumbered 1A.2–1A.6 (backend dir, frontend dir, .gitignore, .env.example, Makefile). Updated all cross-references. Target directory tree now shows archive/ contents and all Phase 1 output files (Dockerfile, fly.toml, vitest.config.ts, etc.).
-- **2026-03-07 (Codex dual-pass review)**: Cross-checked plan against all referenced design docs (data-model.md, architecture.md, phased-delivery.md, NFRs) and reviewed internal consistency. **Fixes applied:**
-  1. **Index list rewritten (1D.2)**: Previous list had 12 indexes with widespread errors — wrong names (e.g., `idx_resumes_user` → `idx_resumes_user_id`), wrong columns (e.g., `idx_jobs_source` listed as composite but is single-column, `idx_applications_status` listed as single-column but is composite `(user_id, status)`, `idx_saved_jobs_user` referenced nonexistent `saved_at` column instead of `created_at`, `idx_applications_user` referenced nonexistent `applied_at`), and one fabricated index (`idx_jobs_expires` — does not exist in data model). Replaced with all 17 indexes from data-model.md Section 2.1 schema, using exact names and columns.
-  2. **6 missing indexes added**: `idx_jobs_active` (partial), `idx_applications_job_id`, `idx_applications_submitted` (partial), `idx_match_scores_job_id`, `idx_audit_log_action`, `idx_audit_log_entity`.
-  3. **Test dependencies added to 1B.2**: `testcontainers-go` (needed for 1D.4 Postgres integration tests) and `miniredis/v2` (needed for 1D.6 Redis unit tests) were referenced in later steps but missing from the dependency install list.
-  4. **`employment_pref` note clarified (1D.2)**: Updated note to clarify the column exists in data-model.md but the CHECK constraint is missing (unlike peer enum columns). Added action to update data-model.md alongside the migration.
-- **2026-03-07 (tooling additions)**: Added step 1A.7 — lefthook git hooks with auto-formatting (goimports for Go, prettier for frontend) and lint on pre-commit. Added `goimports` format check to backend CI, `prettier --check` to frontend CI. Updated root + backend Makefiles with `fmt` targets. Added `.prettierrc` and `lefthook.yml` to directory tree. Minor fixes: updated date to 2026-03-07, added `npm test` to root `make ci`, documented `-migrate-only`/`-migrate-down` CLI flags in 1B.1, added Vitest `@/*` path alias config.
 
 ---
 
@@ -1882,15 +1927,15 @@ You are guiding me through provisioning production infrastructure for a web appl
 ## Context
 
 I'm deploying an app called "Apply" with this architecture:
-- **Backend**: Go HTTP server deployed to **Fly.io** (Frankfurt region)
+- **Backend**: Go HTTP server deployed to **Northflank** (Frankfurt region, Developer Sandbox free tier)
 - **Frontend**: Next.js deployed to **Vercel**
 - **Database**: PostgreSQL 17 on **Neon** (Frankfurt)
 - **Cache**: Redis on **Upstash** (Frankfurt)
 - **File Storage**: S3-compatible bucket on **Cloudflare R2**
 
-All services should use FREE TIER. Backend infra must be in Frankfurt (eu-central-1) for co-location.
+All services should use FREE TIER. Backend infra must be in Frankfurt (eu-central-1 / europe-west-frankfurt) for co-location.
 
-After all services are provisioned, I need to set these environment variables on Fly.io:
+After all services are provisioned, I need to set these environment variables on Northflank (backend):
 
 DATABASE_URL        — Neon pooled connection string
 REDIS_URL           — Upstash Redis URL (must be rediss:// with TLS)
@@ -1903,9 +1948,9 @@ R2_SECRET_KEY       — Cloudflare R2 API token secret key
 R2_BUCKET           — "apply-files"
 EMAIL_ENCRYPTION_KEY — random 32-byte base64 string
 
-And these on Vercel:
+And these on Vercel (frontend):
 
-NEXT_PUBLIC_API_URL — Fly.io app URL (https://<app>.fly.dev)
+NEXT_PUBLIC_API_URL — Northflank service URL (from dashboard → Service → Ports)
 NEXTAUTH_SECRET     — same value as JWT_SECRET (backend and frontend share this secret)
 NEXTAUTH_URL        — Vercel deployment URL
 
@@ -1949,17 +1994,20 @@ Walk me through:
 - The endpoint format should be: https://<account-id>.r2.cloudflarestorage.com
 - Free tier limits (storage, Class A/B operations)
 
-### Service 4: Fly.io (Backend Hosting)
+### Service 4: Northflank (Backend Hosting)
 
 Walk me through:
-- Installing flyctl CLI (I'm on macOS, use Homebrew)
-- Authenticating: `fly auth login`
-- Creating the app. I want the name `apply-api`. If taken, suggest `apply-api-<my-github-username>`. Region: Frankfurt (fra).
-- I already have `backend/Dockerfile` and `backend/fly.toml` in my repo. The fly.toml has `app = "apply-api"` — tell me to update it if I use a different name.
-- Setting ALL secrets at once using `fly secrets set` with the values collected from Services 1-3. For JWT_SECRET and EMAIL_ENCRYPTION_KEY, generate them with `openssl rand -base64 32` inline.
-- Deploying: `cd backend && fly deploy`
-- Verifying: `fly status`, `fly checks list`, `curl https://<app>.fly.dev/healthz`
-- If healthz doesn't return `{"ok":true}`, help me debug (check `fly logs`)
+- Creating a Northflank account (sign up with GitHub recommended). No credit card needed.
+- Creating a project named `apply`. Region MUST be Frankfurt (`europe-west-frankfurt`).
+- Connecting my GitHub repo `DeshErBojhaa/apply`.
+- Creating a **Build** from `backend/Dockerfile` (context: `backend/`, branch: `main`, auto-build enabled).
+- Creating a **Combined Service** named `apply-api` using the build above. Instance: Free Sandbox (0.1 vCPU, 256MB RAM). Exposed port: 8080.
+- Northflank is always-on (no scale-to-zero on free sandbox) — confirm this is correct.
+- Setting ALL environment variables at once in the service settings using the values collected from Services 1-3. For JWT_SECRET and EMAIL_ENCRYPTION_KEY, generate them with `openssl rand -base64 32`. Mark sensitive values as "Secret" type.
+- Configuring health checks: readiness probe on `/readyz` (port 8080), liveness probe on `/healthz` (port 8080).
+- Triggering the first deploy and verifying: check the service URL from dashboard → Service → Ports, then `curl https://<service-url>/healthz`
+- If healthz doesn't return `{"ok":true}`, help me debug (check Northflank logs in dashboard → Service → Logs)
+- (Optional) Setting up 2 cron jobs for scheduled job ingestion triggers
 
 ### Service 5: Vercel (Frontend Hosting)
 
@@ -1967,8 +2015,8 @@ Walk me through:
 - Importing my GitHub repo `DeshErBojhaa/apply` to Vercel
 - Setting root directory to `frontend/`
 - Setting framework preset to Next.js
-- Adding environment variables in the Vercel dashboard (NEXT_PUBLIC_API_URL, NEXTAUTH_SECRET, NEXTAUTH_URL) using the Fly.io URL from Service 4
-- IMPORTANT: NEXTAUTH_SECRET must be the SAME value as JWT_SECRET set in Fly.io. The backend validates JWTs signed by NextAuth using this shared secret.
+- Adding environment variables in the Vercel dashboard (NEXT_PUBLIC_API_URL, NEXTAUTH_SECRET, NEXTAUTH_URL) using the Northflank service URL from Service 4
+- IMPORTANT: NEXTAUTH_SECRET must be the SAME value as JWT_SECRET set in Northflank. The backend validates JWTs signed by NextAuth using this shared secret.
 - Triggering first deploy and verifying the frontend health endpoint: https://<vercel-domain>/api/health
 
 ---
@@ -1976,8 +2024,8 @@ Walk me through:
 ## End-to-End Verification
 
 After all 5 services are up, give me a checklist to verify everything is connected:
-1. Backend healthz returns 200: `curl https://<app>.fly.dev/healthz`
-2. Backend readyz returns 200 (confirms Postgres + Redis connectivity): `curl https://<app>.fly.dev/readyz`
+1. Backend healthz returns 200: `curl https://<northflank-service-url>/healthz`
+2. Backend readyz returns 200 (confirms Postgres + Redis connectivity): `curl https://<northflank-service-url>/readyz`
 3. Frontend loads in browser: `https://<vercel-domain>.vercel.app`
 4. Frontend /api/health returns 200: `curl https://<vercel-domain>.vercel.app/api/health`
 5. CORS check — frontend origin can reach backend
