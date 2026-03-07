@@ -1,0 +1,88 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'Makefile'
+      - '.env.example'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'Makefile'
+      - '.env.example'
+      - '.github/workflows/backend.yml'
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  backend-ci:
+    name: lint, test, build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: apply
+          POSTGRES_PASSWORD: apply
+          POSTGRES_DB: apply_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U apply"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Check formatting
+        run: |
+          go install golang.org/x/tools/cmd/goimports@latest
+          test -z "$(goimports -l .)" || (echo "Run goimports -w ." && goimports -l . && exit 1)
+
+      - name: Run linter
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.11
+          working-directory: backend
+
+      - name: Run tests
+        run: go test -count=1 -shuffle=on -race -coverprofile=coverage.out ./...
+        env:
+          DATABASE_URL: postgres://apply:apply@localhost:5432/apply_test?sslmode=disable
+          REDIS_URL: redis://localhost:6379
+          FRONTEND_URL: http://localhost:3000
+          JWT_SECRET: ci-test-secret
+          NEXTAUTH_URL: http://localhost:3000
+          ENVIRONMENT: development
+
+      - name: Build
+        run: go build -o bin/server ./cmd/server

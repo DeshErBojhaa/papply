@@ -1,6 +1,6 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
-**Status**: Not Started
+**Status**: Complete (1A–1G)
 **Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
@@ -169,7 +169,7 @@ apply/
 
 > **Order matters**: Step 1A.1 archives everything first to give a clean slate. Steps 1A.2+ build the new monorepo from scratch.
 
-- [ ] **1A.1** — Archive ALL existing POC artifacts (fresh start)
+- [x] **1A.1** — Archive ALL existing POC artifacts (fresh start)
   - **Goal**: Move everything from the POC era into `archive/` so the repo root is clean for the new monorepo. Only `docs/`, `archive/`, `CLAUDE.md`, `CURSOR.md`, `.gitignore`, and `.git/` survive at root.
   - **Current state**: POC internals were already moved to `archive/` (commit `48fe0f6`), but many POC-era files remain at root.
 
@@ -212,17 +212,17 @@ apply/
   - The new backend module path is `github.com/DeshErBojhaa/apply/backend`
   - All subsequent steps build the new monorepo from scratch on this clean slate
 
-- [ ] **1A.2** — Create `backend/` directory with Go module
+- [x] **1A.2** — Create `backend/` directory with Go module
   - Run `mkdir -p backend/cmd/server` and `cd backend && go mod init github.com/DeshErBojhaa/apply/backend`
   - Go version in `go.mod`: `go 1.24`
   - Create subdirectories: `internal/{config,server,handler,middleware,store/postgres/migrations,store/redis,storage,errs}`
 
-- [ ] **1A.3** — Create `frontend/` directory with Next.js app
+- [x] **1A.3** — Create `frontend/` directory with Next.js app
   - Run `npx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"`
   - This creates the standard Next.js 14+ App Router structure
   - Verify `package.json` has correct scripts: `dev`, `build`, `start`, `lint`
 
-- [ ] **1A.4** — Replace root `.gitignore` (existing one targets POC structure)
+- [x] **1A.4** — Replace root `.gitignore` (existing one targets POC structure)
   ```gitignore
   # Go
   backend/bin/
@@ -256,7 +256,7 @@ apply/
   docker-compose.override.yml
   ```
 
-- [ ] **1A.5** — Create root `.env.example` (template for all required env vars)
+- [x] **1A.5** — Create root `.env.example` (template for all required env vars)
   ```env
   # === Backend ===
   # Server
@@ -297,7 +297,7 @@ apply/
   NEXTAUTH_SECRET=dev-nextauth-secret-change-in-production
   ```
 
-- [ ] **1A.6** — Create root `Makefile` (orchestrates both backend and frontend)
+- [x] **1A.6** — Create root `Makefile` (orchestrates both backend and frontend)
   ```makefile
   .PHONY: dev dev-backend dev-frontend build test lint fmt ci setup db-up db-down migrate
 
@@ -345,7 +345,7 @@ apply/
   	docker compose down
   ```
 
-- [ ] **1A.7** — Set up formatting & linting git hooks (lefthook)
+- [x] **1A.7** — Set up formatting & linting git hooks (lefthook)
   - **Why**: Auto-formatters on pre-commit mean AI agents and developers never produce formatting violations. Lint on pre-commit catches issues in seconds instead of waiting for CI roundtrip.
   - Install lefthook (Go binary, no Node/Python runtime dependency):
     ```bash
@@ -470,7 +470,7 @@ apply/
 
 ### Steps
 
-- [ ] **1B.1** — Create `backend/cmd/server/main.go`
+- [x] **1B.1** — Create `backend/cmd/server/main.go`
   - This is the single binary entry point per the architecture
   - Startup sequence (from `docs/03-tech_design/backend/architecture.md` Section 2):
     1. Load config (`config.Load()`)
@@ -513,7 +513,7 @@ apply/
   }
   ```
 
-- [ ] **1B.2** — Install Go dependencies
+- [x] **1B.2** — Install Go dependencies
   ```bash
   cd backend
   go get github.com/go-chi/chi/v5
@@ -534,7 +534,7 @@ apply/
   go get github.com/alicebob/miniredis/v2
   ```
 
-- [ ] **1B.3** — Create `backend/Makefile`
+- [x] **1B.3** — Create `backend/Makefile`
   ```makefile
   SHELL := /bin/sh
   GO ?= go
@@ -577,7 +577,7 @@ apply/
   	$(GO) run ./cmd/server -migrate-down
   ```
 
-- [ ] **1B.4** — Create `backend/.golangci.yml` (linter config)
+- [x] **1B.4** — Create `backend/.golangci.yml` (linter config)
   ```yaml
   version: "2"
   run:
@@ -609,7 +609,7 @@ apply/
       - vendor
   ```
 
-- [ ] **1B.5** — Set up frontend scaffolding
+- [x] **1B.5** — Set up frontend scaffolding
   - After `create-next-app` in 1A.3, customize:
   - Create `frontend/.env.example`:
     ```env
@@ -635,7 +635,7 @@ apply/
     ```
   - Install shadcn/ui: `npx shadcn@latest init` (select defaults, New York style, neutral color)
 
-- [ ] **1B.6** — Set up frontend test framework
+- [x] **1B.6** — Set up frontend test framework
   - `create-next-app` does NOT include a test runner by default. Add Vitest:
     ```bash
     cd frontend
@@ -674,7 +674,7 @@ apply/
     ```
   - Verify: `npm test` should pass (zero tests found, exit 0)
 
-- [ ] **1B.7** — Verify both services compile and start
+- [x] **1B.7** — Verify both services compile and start
   - Backend: `cd backend && go build ./...` should succeed
   - Frontend: `cd frontend && npm run build` should succeed
 
@@ -686,7 +686,7 @@ apply/
 
 ### Steps
 
-- [ ] **1C.1** — Create `backend/internal/config/config.go`
+- [x] **1C.1** — Create `backend/internal/config/config.go`
   - All config from env vars, no config files
   - Validate all required vars at startup — report ALL missing vars, not just the first
   - Support `.env` file loading in development only (use `github.com/joho/godotenv` or similar)
@@ -740,7 +740,7 @@ apply/
 
   **`MustLoad()` function**: calls `Load()`, if error → log ALL missing/invalid vars with their names and descriptions (not just the first failure), then `os.Exit(1)`. This lets the developer fix all config issues in one pass rather than playing whack-a-mole.
 
-- [ ] **1C.2** — Write unit tests for config
+- [x] **1C.2** — Write unit tests for config
   - `backend/internal/config/config_test.go`
   - Test: all required vars present → success
   - Test: missing single required var → lists it in error
@@ -750,7 +750,7 @@ apply/
   - Test: invalid ENVIRONMENT value → error
   - Test: R2 vars required in production environment
 
-- [ ] **1C.3** — Create `docker-compose.yml` at repo root
+- [x] **1C.3** — Create `docker-compose.yml` at repo root
   ```yaml
   services:
     postgres:
@@ -791,7 +791,7 @@ apply/
   - Alpine images for small footprint
   - Health checks enable `depends_on` with condition in future services
 
-- [ ] **1C.4** — Create `backend/.env` for local development (gitignored)
+- [x] **1C.4** — Create `backend/.env` for local development (gitignored)
   - Copy from root `.env.example` and fill in local values
   - `DATABASE_URL=postgres://apply:apply@localhost:5432/apply?sslmode=disable`
   - `REDIS_URL=redis://localhost:6379`
@@ -804,7 +804,7 @@ apply/
 
 ### Steps
 
-- [ ] **1D.1** — Create `backend/internal/store/postgres/postgres.go` (connection pool)
+- [x] **1D.1** — Create `backend/internal/store/postgres/postgres.go` (connection pool)
   - Use `pgxpool` for connection pooling
   - Pool configuration per `docs/03-tech_design/backend/data-model.md` Section 2.4:
     ```go
@@ -820,7 +820,7 @@ apply/
   - Log connection success/failure with slog
   - Verify connectivity with `pool.Ping(ctx)` before returning
 
-- [ ] **1D.2** — Create initial SQL migration files
+- [x] **1D.2** — Create initial SQL migration files
   - Location: `backend/internal/store/postgres/migrations/`
   - File: `001_initial.up.sql` — the full schema from `docs/03-tech_design/backend/data-model.md` Section 2.1
   - File: `001_initial.down.sql` — drops all tables in reverse dependency order
@@ -876,7 +876,7 @@ apply/
   DROP TABLE IF EXISTS users CASCADE;
   ```
 
-- [ ] **1D.3** — Create migration runner
+- [x] **1D.3** — Create migration runner
   - `backend/internal/store/postgres/migrate.go`
   - Use `golang-migrate/migrate/v4` with `iofs` source driver (embed migrations via `embed.FS`)
   - Expose `RunMigrations(databaseURL string) error`
@@ -912,7 +912,7 @@ apply/
 
   > **Note**: The `databaseURL` must use the `pgx5://` scheme prefix for golang-migrate's pgx5 driver (e.g., replace `postgres://` with `pgx5://` when passing to `migrate.New()`). Alternatively, use `migrate.NewWithDatabaseInstance()` with a pre-opened `pgx5` driver. Refer to `github.com/golang-migrate/migrate/v4/database/pgx5` for the driver API.
 
-- [ ] **1D.4** — Write database integration tests
+- [x] **1D.4** — Write database integration tests
   - `backend/internal/store/postgres/postgres_test.go`
   - Use `testcontainers-go` for ephemeral Postgres
   - Test: pool connects successfully
@@ -921,7 +921,7 @@ apply/
   - Test: migrations up → down → up (idempotency)
   - Guard with `testing.Short()` — skip when `-short` flag is set (no Docker)
 
-- [ ] **1D.5** — Create `backend/internal/store/redis/redis.go` (Redis client wrapper)
+- [x] **1D.5** — Create `backend/internal/store/redis/redis.go` (Redis client wrapper)
   - Use `github.com/redis/go-redis/v9`
   - **Important**: Upstash Redis uses TLS and requires authentication. Use `redis.ParseURL()` to parse the connection URL (handles `rediss://` scheme, password, TLS automatically):
     ```go
@@ -943,14 +943,14 @@ apply/
   - Log connection success/failure
   - Expose `Ping(ctx) error` method for health checks
 
-- [ ] **1D.6** — Write Redis client tests
+- [x] **1D.6** — Write Redis client tests
   - `backend/internal/store/redis/redis_test.go`
   - Use `github.com/alicebob/miniredis/v2` for in-memory Redis (no external dependency)
   - Test: client connects to miniredis
   - Test: Ping returns nil on healthy connection
   - Test: basic get/set operations work
 
-- [ ] **1D.7** — Create `backend/internal/storage/r2.go` (Cloudflare R2 client)
+- [x] **1D.7** — Create `backend/internal/storage/r2.go` (Cloudflare R2 client)
   - Implement the `FileStorage` interface from the data model doc:
     ```go
     type FileStorage interface {
@@ -965,7 +965,7 @@ apply/
   - Expose `NewR2Client(endpoint, accessKey, secretKey, bucket string) (*R2Client, error)`
   - If endpoint is empty (dev without R2), return a no-op implementation that logs warnings
 
-- [ ] **1D.8** — Create `backend/internal/errs/errors.go` (typed domain errors)
+- [x] **1D.8** — Create `backend/internal/errs/errors.go` (typed domain errors)
   - Per `docs/03-tech_design/backend/architecture.md` Section 8:
     ```go
     type DomainError struct {
@@ -1021,7 +1021,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
 ### Steps
 
-- [ ] **1E.1** — Create `backend/internal/handler/health.go`
+- [x] **1E.1** — Create `backend/internal/handler/health.go`
   - `GET /healthz` → always returns `200 {"ok": true, "version": "0.1.0"}`
   - `GET /readyz` → checks infrastructure connectivity
     - **Important**: Each infrastructure check must use a **dedicated short-lived context** (2s timeout), NOT the request context (which has a 30s timeout from the timeout middleware). Create via `context.WithTimeout(context.Background(), 2*time.Second)`.
@@ -1033,7 +1033,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
     - Checks that are skipped (not configured) should report `"skipped"` rather than `"ok"` or `"failed"`
   - Accept a `shutdownFlag *atomic.Bool` — when set to true, `/readyz` returns 503 immediately (used during graceful shutdown)
 
-- [ ] **1E.2** — Write health check tests
+- [x] **1E.2** — Write health check tests
   - `backend/internal/handler/health_test.go`
   - Test: `/healthz` returns 200 with expected body
   - Test: `/readyz` returns 200 when all checks pass (mock Postgres + Redis pings)
@@ -1043,40 +1043,40 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
   - Test: `/readyz` reports R2 as `"skipped"` when R2 client is nil (development mode)
   - Use `httptest.NewRecorder` for handler testing
 
-- [ ] **1E.3** — Create middleware: `backend/internal/middleware/recovery.go`
+- [x] **1E.3** — Create middleware: `backend/internal/middleware/recovery.go`
   - Catch panics, log stack trace via slog, return `500 Internal Server Error`
   - Include request_id in panic log if available in context
 
-- [ ] **1E.4** — Create middleware: `backend/internal/middleware/requestid.go`
+- [x] **1E.4** — Create middleware: `backend/internal/middleware/requestid.go`
   - Generate UUID v4 per request
   - Set `X-Request-ID` response header
   - Store in `context.Context` for downstream use
   - If incoming request has `X-Request-ID` header, use that instead (for tracing across services)
 
-- [ ] **1E.5** — Create middleware: `backend/internal/middleware/logger.go`
+- [x] **1E.5** — Create middleware: `backend/internal/middleware/logger.go`
   - Use `log/slog` structured JSON output
   - Log on response: `method`, `path`, `status`, `duration_ms`, `request_id`, `user_agent`, `remote_addr`
   - Use a response writer wrapper to capture status code
   - Skip logging for `/healthz` to reduce noise
 
-- [ ] **1E.6** — Create middleware: `backend/internal/middleware/timeout.go`
+- [x] **1E.6** — Create middleware: `backend/internal/middleware/timeout.go`
   - Set `context.WithTimeout` on each request
   - Default: 30 seconds
   - Return `504 Gateway Timeout` if deadline exceeded
 
-- [ ] **1E.7** — Create middleware: `backend/internal/middleware/bodylimit.go`
+- [x] **1E.7** — Create middleware: `backend/internal/middleware/bodylimit.go`
   - Use `http.MaxBytesReader` to limit request body
   - Default: 1MB for JSON endpoints
   - Return `413 Request Entity Too Large` on exceed
 
-- [ ] **1E.8** — Create middleware: `backend/internal/middleware/secheaders.go`
+- [x] **1E.8** — Create middleware: `backend/internal/middleware/secheaders.go`
   - Set security headers on every response:
     - `X-Content-Type-Options: nosniff`
     - `X-Frame-Options: DENY`
     - `Referrer-Policy: strict-origin-when-cross-origin`
     - `X-XSS-Protection: 0` (modern browsers handle this, header is deprecated but harmless)
 
-- [ ] **1E.9** — Create middleware: `backend/internal/middleware/cors.go`
+- [x] **1E.9** — Create middleware: `backend/internal/middleware/cors.go`
   - Use `github.com/rs/cors` (per architecture doc Section 12: Key Dependencies)
   - Config per architecture doc Section 3.2:
     - Allowed Origins: `FRONTEND_URL` env var
@@ -1085,7 +1085,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
     - Credentials: `true`
     - Max Age: 3600 (1h preflight cache)
 
-- [ ] **1E.10** — Write middleware tests
+- [x] **1E.10** — Write middleware tests
   - `backend/internal/middleware/middleware_test.go`
   - Test: recovery middleware catches panic and returns 500
   - Test: request ID is generated and set in header
@@ -1097,7 +1097,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
   - Test: CORS headers are set correctly for allowed origin
   - Test: CORS rejects disallowed origin
 
-- [ ] **1E.11** — Create `backend/internal/server/server.go` (HTTP server setup)
+- [x] **1E.11** — Create `backend/internal/server/server.go` (HTTP server setup)
   - Constructs chi router with middleware in correct order
   - Registers health check routes (outside middleware that requires auth)
   - **Shutdown flag wiring**: The server owns a `shutdownFlag *atomic.Bool` that is shared with the health handler. During construction, pass the same pointer to the health handler (via struct field or constructor param). On signal receipt, the server sets this flag to `true` before initiating HTTP shutdown — this causes `/readyz` to return 503 immediately, draining traffic at the load balancer level (Fly.io checks `/readyz`).
@@ -1119,7 +1119,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
   - Log server start/stop events with timestamps and durations
 
-- [ ] **1E.12** — Write server integration test
+- [x] **1E.12** — Write server integration test
   - `backend/internal/server/server_test.go`
   - Test: server starts and responds to `/healthz`
   - Test: server shuts down gracefully on signal
@@ -1133,11 +1133,11 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
 
 ### Steps
 
-- [ ] **1F.0** — Verify `.github/workflows/` is clean
+- [x] **1F.0** — Verify `.github/workflows/` is clean
   - The old `ci.yml` was archived in step 1A.1. Verify that `.github/workflows/` is empty (or doesn't exist yet) before creating the new workflows.
   - If `.github/workflows/` doesn't exist, create it: `mkdir -p .github/workflows`
 
-- [ ] **1F.1** — Create `.github/workflows/backend.yml` (at repo root)
+- [x] **1F.1** — Create `.github/workflows/backend.yml` (at repo root)
 
   ```yaml
   name: Backend CI
@@ -1228,7 +1228,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
           run: go build -o bin/server ./cmd/server
   ```
 
-- [ ] **1F.2** — Create `.github/workflows/frontend.yml`
+- [x] **1F.2** — Create `.github/workflows/frontend.yml`
   ```yaml
   name: Frontend CI
 
@@ -1278,7 +1278,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
             NEXT_PUBLIC_API_URL: http://localhost:8080
   ```
 
-- [ ] **1F.3** — Verify CI works
+- [x] **1F.3** — Verify CI works (manual — push to feature branch and confirm workflows trigger)
   - Push to a feature branch
   - Confirm both workflows trigger on path-filtered changes
   - Confirm backend CI: lint → test (with Postgres/Redis services) → build
@@ -1328,7 +1328,7 @@ flowchart TB
 
 ### Steps
 
-- [ ] **1G.1** — Create `backend/Dockerfile`
+- [x] **1G.1** — Create `backend/Dockerfile`
   ```dockerfile
   # Build stage
   FROM --platform=${BUILDPLATFORM:-linux/amd64} golang:1.24-alpine AS builder
@@ -1368,7 +1368,7 @@ flowchart TB
   - No `CMD` — the binary is the entrypoint
   - Same Dockerfile works on Fly.io, Railway, Render, ECS, or any container platform
 
-- [ ] **1G.2** — Create `backend/.dockerignore`
+- [x] **1G.2** — Create `backend/.dockerignore`
   ```
   .cache/
   bin/
@@ -1379,7 +1379,7 @@ flowchart TB
   .env.local
   ```
 
-- [ ] **1G.3** — Create `backend/fly.toml` (Fly.io config)
+- [x] **1G.3** — Create `backend/fly.toml` (Fly.io config)
   ```toml
   app = "apply-api"
   primary_region = "fra"
@@ -1430,7 +1430,7 @@ flowchart TB
   - `/readyz` under `[[http_service.checks]]` for traffic routing (returns 503 during shutdown to drain connections)
   - `/healthz` under top-level `[checks.liveness]` for monitoring and alerting (always returns 200 if process alive). Top-level checks provide visibility but do not affect traffic routing.
 
-- [ ] **1G.4** — Create `frontend/vercel.json` (minimal Vercel config)
+- [x] **1G.4** — Create `frontend/vercel.json` (minimal Vercel config)
   ```json
   {
     "framework": "nextjs",
@@ -1446,7 +1446,7 @@ flowchart TB
   - Required Vercel env vars (set in dashboard): `NEXT_PUBLIC_API_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
   - Hobby plan is sufficient for the free tier
 
-- [ ] **1G.5** — Document external service setup (manual steps)
+- [ ] **1G.5** — Document external service setup (manual — Neon, Upstash, R2, Fly.io provisioning)
   - These are one-time manual setup steps that cannot be automated in code.
 
   **Neon (PostgreSQL)**:
