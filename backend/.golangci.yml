@@ -11,18 +11,14 @@ linters:
     - gocritic
     - revive
     - misspell
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true
+    gocritic:
+      enabled-checks:
+        - dupImport
 formatters:
   enable:
     - gofmt
-linters-settings:
-  revive:
-    rules:
-      - name: exported
-        disabled: true
-  gocritic:
-    enabled-checks:
-      - dupImport
-      - ifElseChain
-issues:
-  exclude-dirs:
-    - vendor
