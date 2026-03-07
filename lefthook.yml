@@ -8,7 +8,7 @@ pre-commit:
     go-lint:
       root: "backend/"
       glob: "*.go"
-      run: golangci-lint run --config .golangci.yml --new-from-rev=HEAD {staged_files}
+      run: golangci-lint run --config .golangci.yml --new-from-rev=HEAD ./...
     frontend-format:
       root: "frontend/"
       glob: "*.{ts,tsx,js,jsx,json,css,md}"

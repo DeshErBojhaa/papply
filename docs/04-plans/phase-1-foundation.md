@@ -1,6 +1,6 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
-**Status**: In Progress (1A, 1B complete)
+**Status**: In Progress (1A, 1B, 1C, 1D complete)
 **Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
@@ -513,7 +513,7 @@ apply/
   }
   ```
 
-- [ ] **1B.2** — Install Go dependencies (deferred: deps added to go.mod when imported in 1C/1D code)
+- [x] **1B.2** — Install Go dependencies
   ```bash
   cd backend
   go get github.com/go-chi/chi/v5
@@ -804,7 +804,7 @@ apply/
 
 ### Steps
 
-- [ ] **1D.1** — Create `backend/internal/store/postgres/postgres.go` (connection pool)
+- [x] **1D.1** — Create `backend/internal/store/postgres/postgres.go` (connection pool)
   - Use `pgxpool` for connection pooling
   - Pool configuration per `docs/03-tech_design/backend/data-model.md` Section 2.4:
     ```go
@@ -820,7 +820,7 @@ apply/
   - Log connection success/failure with slog
   - Verify connectivity with `pool.Ping(ctx)` before returning
 
-- [ ] **1D.2** — Create initial SQL migration files
+- [x] **1D.2** — Create initial SQL migration files
   - Location: `backend/internal/store/postgres/migrations/`
   - File: `001_initial.up.sql` — the full schema from `docs/03-tech_design/backend/data-model.md` Section 2.1
   - File: `001_initial.down.sql` — drops all tables in reverse dependency order
@@ -876,7 +876,7 @@ apply/
   DROP TABLE IF EXISTS users CASCADE;
   ```
 
-- [ ] **1D.3** — Create migration runner
+- [x] **1D.3** — Create migration runner
   - `backend/internal/store/postgres/migrate.go`
   - Use `golang-migrate/migrate/v4` with `iofs` source driver (embed migrations via `embed.FS`)
   - Expose `RunMigrations(databaseURL string) error`
@@ -912,7 +912,7 @@ apply/
 
   > **Note**: The `databaseURL` must use the `pgx5://` scheme prefix for golang-migrate's pgx5 driver (e.g., replace `postgres://` with `pgx5://` when passing to `migrate.New()`). Alternatively, use `migrate.NewWithDatabaseInstance()` with a pre-opened `pgx5` driver. Refer to `github.com/golang-migrate/migrate/v4/database/pgx5` for the driver API.
 
-- [ ] **1D.4** — Write database integration tests
+- [x] **1D.4** — Write database integration tests
   - `backend/internal/store/postgres/postgres_test.go`
   - Use `testcontainers-go` for ephemeral Postgres
   - Test: pool connects successfully
@@ -921,7 +921,7 @@ apply/
   - Test: migrations up → down → up (idempotency)
   - Guard with `testing.Short()` — skip when `-short` flag is set (no Docker)
 
-- [ ] **1D.5** — Create `backend/internal/store/redis/redis.go` (Redis client wrapper)
+- [x] **1D.5** — Create `backend/internal/store/redis/redis.go` (Redis client wrapper)
   - Use `github.com/redis/go-redis/v9`
   - **Important**: Upstash Redis uses TLS and requires authentication. Use `redis.ParseURL()` to parse the connection URL (handles `rediss://` scheme, password, TLS automatically):
     ```go
@@ -943,14 +943,14 @@ apply/
   - Log connection success/failure
   - Expose `Ping(ctx) error` method for health checks
 
-- [ ] **1D.6** — Write Redis client tests
+- [x] **1D.6** — Write Redis client tests
   - `backend/internal/store/redis/redis_test.go`
   - Use `github.com/alicebob/miniredis/v2` for in-memory Redis (no external dependency)
   - Test: client connects to miniredis
   - Test: Ping returns nil on healthy connection
   - Test: basic get/set operations work
 
-- [ ] **1D.7** — Create `backend/internal/storage/r2.go` (Cloudflare R2 client)
+- [x] **1D.7** — Create `backend/internal/storage/r2.go` (Cloudflare R2 client)
   - Implement the `FileStorage` interface from the data model doc:
     ```go
     type FileStorage interface {
@@ -965,7 +965,7 @@ apply/
   - Expose `NewR2Client(endpoint, accessKey, secretKey, bucket string) (*R2Client, error)`
   - If endpoint is empty (dev without R2), return a no-op implementation that logs warnings
 
-- [ ] **1D.8** — Create `backend/internal/errs/errors.go` (typed domain errors)
+- [x] **1D.8** — Create `backend/internal/errs/errors.go` (typed domain errors)
   - Per `docs/03-tech_design/backend/architecture.md` Section 8:
     ```go
     type DomainError struct {
