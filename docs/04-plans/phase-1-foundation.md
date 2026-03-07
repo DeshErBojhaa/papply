@@ -1,6 +1,6 @@
 # Phase 1: Repository, CI/CD & Database Foundation — Implementation Plan
 
-**Status**: Not Started
+**Status**: In Progress (1A, 1B complete)
 **Last Updated**: 2026-03-07
 **Phase Duration**: ~7 days
 **Prerequisites**: None (this is the first phase)
@@ -169,7 +169,7 @@ apply/
 
 > **Order matters**: Step 1A.1 archives everything first to give a clean slate. Steps 1A.2+ build the new monorepo from scratch.
 
-- [ ] **1A.1** — Archive ALL existing POC artifacts (fresh start)
+- [x] **1A.1** — Archive ALL existing POC artifacts (fresh start)
   - **Goal**: Move everything from the POC era into `archive/` so the repo root is clean for the new monorepo. Only `docs/`, `archive/`, `CLAUDE.md`, `CURSOR.md`, `.gitignore`, and `.git/` survive at root.
   - **Current state**: POC internals were already moved to `archive/` (commit `48fe0f6`), but many POC-era files remain at root.
 
@@ -212,17 +212,17 @@ apply/
   - The new backend module path is `github.com/DeshErBojhaa/apply/backend`
   - All subsequent steps build the new monorepo from scratch on this clean slate
 
-- [ ] **1A.2** — Create `backend/` directory with Go module
+- [x] **1A.2** — Create `backend/` directory with Go module
   - Run `mkdir -p backend/cmd/server` and `cd backend && go mod init github.com/DeshErBojhaa/apply/backend`
   - Go version in `go.mod`: `go 1.24`
   - Create subdirectories: `internal/{config,server,handler,middleware,store/postgres/migrations,store/redis,storage,errs}`
 
-- [ ] **1A.3** — Create `frontend/` directory with Next.js app
+- [x] **1A.3** — Create `frontend/` directory with Next.js app
   - Run `npx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"`
   - This creates the standard Next.js 14+ App Router structure
   - Verify `package.json` has correct scripts: `dev`, `build`, `start`, `lint`
 
-- [ ] **1A.4** — Replace root `.gitignore` (existing one targets POC structure)
+- [x] **1A.4** — Replace root `.gitignore` (existing one targets POC structure)
   ```gitignore
   # Go
   backend/bin/
@@ -256,7 +256,7 @@ apply/
   docker-compose.override.yml
   ```
 
-- [ ] **1A.5** — Create root `.env.example` (template for all required env vars)
+- [x] **1A.5** — Create root `.env.example` (template for all required env vars)
   ```env
   # === Backend ===
   # Server
@@ -297,7 +297,7 @@ apply/
   NEXTAUTH_SECRET=dev-nextauth-secret-change-in-production
   ```
 
-- [ ] **1A.6** — Create root `Makefile` (orchestrates both backend and frontend)
+- [x] **1A.6** — Create root `Makefile` (orchestrates both backend and frontend)
   ```makefile
   .PHONY: dev dev-backend dev-frontend build test lint fmt ci setup db-up db-down migrate
 
@@ -345,7 +345,7 @@ apply/
   	docker compose down
   ```
 
-- [ ] **1A.7** — Set up formatting & linting git hooks (lefthook)
+- [x] **1A.7** — Set up formatting & linting git hooks (lefthook)
   - **Why**: Auto-formatters on pre-commit mean AI agents and developers never produce formatting violations. Lint on pre-commit catches issues in seconds instead of waiting for CI roundtrip.
   - Install lefthook (Go binary, no Node/Python runtime dependency):
     ```bash
@@ -470,7 +470,7 @@ apply/
 
 ### Steps
 
-- [ ] **1B.1** — Create `backend/cmd/server/main.go`
+- [x] **1B.1** — Create `backend/cmd/server/main.go`
   - This is the single binary entry point per the architecture
   - Startup sequence (from `docs/03-tech_design/backend/architecture.md` Section 2):
     1. Load config (`config.Load()`)
@@ -513,7 +513,7 @@ apply/
   }
   ```
 
-- [ ] **1B.2** — Install Go dependencies
+- [ ] **1B.2** — Install Go dependencies (deferred: deps added to go.mod when imported in 1C/1D code)
   ```bash
   cd backend
   go get github.com/go-chi/chi/v5
@@ -534,7 +534,7 @@ apply/
   go get github.com/alicebob/miniredis/v2
   ```
 
-- [ ] **1B.3** — Create `backend/Makefile`
+- [x] **1B.3** — Create `backend/Makefile`
   ```makefile
   SHELL := /bin/sh
   GO ?= go
@@ -577,7 +577,7 @@ apply/
   	$(GO) run ./cmd/server -migrate-down
   ```
 
-- [ ] **1B.4** — Create `backend/.golangci.yml` (linter config)
+- [x] **1B.4** — Create `backend/.golangci.yml` (linter config)
   ```yaml
   version: "2"
   run:
@@ -609,7 +609,7 @@ apply/
       - vendor
   ```
 
-- [ ] **1B.5** — Set up frontend scaffolding
+- [x] **1B.5** — Set up frontend scaffolding
   - After `create-next-app` in 1A.3, customize:
   - Create `frontend/.env.example`:
     ```env
@@ -635,7 +635,7 @@ apply/
     ```
   - Install shadcn/ui: `npx shadcn@latest init` (select defaults, New York style, neutral color)
 
-- [ ] **1B.6** — Set up frontend test framework
+- [x] **1B.6** — Set up frontend test framework
   - `create-next-app` does NOT include a test runner by default. Add Vitest:
     ```bash
     cd frontend
@@ -674,7 +674,7 @@ apply/
     ```
   - Verify: `npm test` should pass (zero tests found, exit 0)
 
-- [ ] **1B.7** — Verify both services compile and start
+- [x] **1B.7** — Verify both services compile and start
   - Backend: `cd backend && go build ./...` should succeed
   - Frontend: `cd frontend && npm run build` should succeed
 

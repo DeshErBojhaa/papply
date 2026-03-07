@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend build test lint fmt ci setup db-up db-down migrate
+.PHONY: dev dev-backend dev-frontend build test lint fmt ci setup db-up db-down migrate migrate-down
 
 # Run all services for local development
 dev:
@@ -42,3 +42,9 @@ db-up:
 
 db-down:
 	docker compose down
+
+migrate:
+	cd backend && $(MAKE) migrate
+
+migrate-down:
+	cd backend && $(MAKE) migrate-down

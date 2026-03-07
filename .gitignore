@@ -1,6 +1,7 @@
 # Go
 backend/bin/
 backend/tmp/
+backend/server
 backend/*.exe
 backend/*.test
 backend/coverage.out
