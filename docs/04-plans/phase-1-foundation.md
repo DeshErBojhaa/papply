@@ -1278,7 +1278,7 @@ Per `docs/03-tech_design/backend/architecture.md` Section 3:
             NEXT_PUBLIC_API_URL: http://localhost:8080
   ```
 
-- [ ] **1F.3** — Verify CI works (manual — push to feature branch and confirm workflows trigger)
+- [x] **1F.3** — Verify CI works (manual — push to feature branch and confirm workflows trigger)
   - Push to a feature branch
   - Confirm both workflows trigger on path-filtered changes
   - Confirm backend CI: lint → test (with Postgres/Redis services) → build
