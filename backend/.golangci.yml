@@ -1,0 +1,28 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - gocritic
+    - revive
+    - misspell
+formatters:
+  enable:
+    - gofmt
+linters-settings:
+  revive:
+    rules:
+      - name: exported
+        disabled: true
+  gocritic:
+    enabled-checks:
+      - dupImport
+      - ifElseChain
+issues:
+  exclude-dirs:
+    - vendor
