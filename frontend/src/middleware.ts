@@ -8,7 +8,12 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const [, payload] = token.split('.');
     if (!payload) return null;
-    return JSON.parse(atob(payload)) as Record<string, unknown>;
+    // Note: signature is NOT verified here — the edge runtime has no crypto primitives.
+    // This is UX-only routing; the Go backend validates the real JWT signature on every API call.
+    const claims = JSON.parse(atob(payload)) as Record<string, unknown>;
+    // Reject expired tokens so the middleware redirects to sign-in rather than serving a broken page.
+    if (typeof claims.exp === 'number' && claims.exp < Date.now() / 1000) return null;
+    return claims;
   } catch {
     return null;
   }

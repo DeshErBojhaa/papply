@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+import { API_BASE } from './api';
 
 export async function sendMagicLink(email: string): Promise<{ ok: boolean; error?: string }> {
   try {
@@ -27,9 +27,13 @@ export function signInWithGitHub() {
 }
 
 export async function signOut(): Promise<void> {
-  await fetch(`${API_BASE}/v1/auth/signout`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-  window.location.href = '/';
+  try {
+    await fetch(`${API_BASE}/v1/auth/signout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+  } finally {
+    // Always redirect, even if the network request fails — the cookie will expire naturally.
+    window.location.href = '/';
+  }
 }

@@ -7,7 +7,7 @@ import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+import { API_BASE } from '@/lib/api';
 const RESEND_COOLDOWN = 60;
 
 function VerifyEmailContent() {
