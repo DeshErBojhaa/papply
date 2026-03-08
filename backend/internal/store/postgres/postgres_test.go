@@ -78,6 +78,7 @@ func TestMigrations_UpCreatesAllTables(t *testing.T) {
 		"users", "resumes", "jobs", "saved_jobs", "match_scores",
 		"applications", "application_notes", "application_events",
 		"audit_log", "match_notifications_sent",
+		"verification_tokens", "oauth_accounts",
 	}
 
 	for _, table := range expectedTables {

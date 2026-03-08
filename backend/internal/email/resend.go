@@ -30,6 +30,12 @@ func NewSender(apiKey, from string) *Sender {
 	}
 }
 
+// WithHTTPClient replaces the default HTTP client (for testing).
+func (s *Sender) WithHTTPClient(c *http.Client) *Sender {
+	s.httpClient = c
+	return s
+}
+
 // SendMagicLink sends a magic link email to the given address.
 func (s *Sender) SendMagicLink(to, callbackURL string) error {
 	body := map[string]any{
