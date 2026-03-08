@@ -133,7 +133,19 @@ func (m *authMockUserStore) Create(_ context.Context, id, encryptedEmail, emailH
 }
 
 func (m *authMockUserStore) Update(_ context.Context, u *domain.User) (*domain.User, error) {
-	return u, nil
+	stored, ok := m.users[u.ID]
+	if !ok {
+		return nil, errs.ErrNotFound
+	}
+	stored.Name = u.Name
+	stored.Region = u.Region
+	stored.Skills = u.Skills
+	stored.PreferredRoles = u.PreferredRoles
+	stored.Seniority = u.Seniority
+	stored.RemotePref = u.RemotePref
+	stored.EmploymentPref = u.EmploymentPref
+	cp := *stored
+	return &cp, nil
 }
 
 func (m *authMockUserStore) SetOnboarded(_ context.Context, id string) error {
