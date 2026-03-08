@@ -37,6 +37,7 @@ type Config struct {
 	JWTSecret          string
 	ResendAPIKey       string
 	EmailEncryptionKey string
+	DevEmailOverride   string // Dev only: redirect all emails to this address
 
 	// OAuth (optional — magic link works without these)
 	GoogleClientID     string
@@ -71,6 +72,7 @@ func Load() (*Config, error) {
 		JWTSecret:          os.Getenv("JWT_SECRET"),
 		ResendAPIKey:       os.Getenv("RESEND_API_KEY"),
 		EmailEncryptionKey: os.Getenv("EMAIL_ENCRYPTION_KEY"),
+		DevEmailOverride:   os.Getenv("DEV_EMAIL_OVERRIDE"),
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GithubClientID:     os.Getenv("GITHUB_CLIENT_ID"),

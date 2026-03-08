@@ -34,32 +34,34 @@ var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 // AuthHandler handles all authentication endpoints.
 type AuthHandler struct {
-	tokenStore   postgres.TokenStore
-	oauthStore   postgres.OAuthStore
-	auditStore   postgres.AuditStore
-	userService  *service.UserService
-	emailSender  *email.Sender
-	jwtSecret    string
-	frontendURL  string
-	backendURL   string
-	secureCookie bool
-	googleOAuth  *oauth2.Config // nil if not configured
-	githubOAuth  *oauth2.Config // nil if not configured
-	redisClient  *goredis.Client
+	tokenStore       postgres.TokenStore
+	oauthStore       postgres.OAuthStore
+	auditStore       postgres.AuditStore
+	userService      *service.UserService
+	emailSender      *email.Sender
+	jwtSecret        string
+	frontendURL      string
+	backendURL       string
+	secureCookie     bool
+	devEmailOverride string         // when set, all emails are redirected here (dev only)
+	googleOAuth      *oauth2.Config // nil if not configured
+	githubOAuth      *oauth2.Config // nil if not configured
+	redisClient      *goredis.Client
 }
 
 // AuthHandlerConfig holds all dependencies for the AuthHandler.
 type AuthHandlerConfig struct {
-	TokenStore   postgres.TokenStore
-	OAuthStore   postgres.OAuthStore
-	AuditStore   postgres.AuditStore
-	UserService  *service.UserService
-	EmailSender  *email.Sender
-	JWTSecret    string
-	FrontendURL  string
-	BackendURL   string
-	SecureCookie bool
-	RedisClient  *goredis.Client
+	TokenStore       postgres.TokenStore
+	OAuthStore       postgres.OAuthStore
+	AuditStore       postgres.AuditStore
+	UserService      *service.UserService
+	EmailSender      *email.Sender
+	JWTSecret        string
+	FrontendURL      string
+	BackendURL       string
+	SecureCookie     bool
+	DevEmailOverride string // dev only: redirect all emails to this address
+	RedisClient      *goredis.Client
 	// OAuth — provide non-nil config to enable each provider
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -70,16 +72,17 @@ type AuthHandlerConfig struct {
 // NewAuthHandler creates an AuthHandler from config.
 func NewAuthHandler(cfg AuthHandlerConfig) *AuthHandler {
 	h := &AuthHandler{
-		tokenStore:   cfg.TokenStore,
-		oauthStore:   cfg.OAuthStore,
-		auditStore:   cfg.AuditStore,
-		userService:  cfg.UserService,
-		emailSender:  cfg.EmailSender,
-		jwtSecret:    cfg.JWTSecret,
-		frontendURL:  cfg.FrontendURL,
-		backendURL:   cfg.BackendURL,
-		secureCookie: cfg.SecureCookie,
-		redisClient:  cfg.RedisClient,
+		tokenStore:       cfg.TokenStore,
+		oauthStore:       cfg.OAuthStore,
+		auditStore:       cfg.AuditStore,
+		userService:      cfg.UserService,
+		emailSender:      cfg.EmailSender,
+		jwtSecret:        cfg.JWTSecret,
+		frontendURL:      cfg.FrontendURL,
+		backendURL:       cfg.BackendURL,
+		secureCookie:     cfg.SecureCookie,
+		devEmailOverride: cfg.DevEmailOverride,
+		redisClient:      cfg.RedisClient,
 	}
 
 	if cfg.GoogleClientID != "" && cfg.GoogleClientSecret != "" {
@@ -141,9 +144,19 @@ func (h *AuthHandler) SendMagicLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	callbackURL := h.backendURL + "/v1/auth/callback/magic-link?token=" + token
-	if err := h.emailSender.SendMagicLink(req.Email, callbackURL); err != nil {
+
+	// Always log the URL in development so you can test without a real email provider.
+	if h.devEmailOverride != "" {
+		slog.Info("magic link (dev)", "url", callbackURL, "original_email", req.Email, "sending_to", h.devEmailOverride)
+	}
+
+	sendTo := req.Email
+	if h.devEmailOverride != "" {
+		sendTo = h.devEmailOverride
+	}
+	if err := h.emailSender.SendMagicLink(sendTo, callbackURL); err != nil {
 		slog.Error("send magic link email failed", "error", err)
-		// Don't expose email send failure to the client — keeps timing consistent
+		slog.Info("magic link (dev fallback)", "url", callbackURL, "email", req.Email)
 	}
 
 	respondJSON(w, http.StatusOK, map[string]bool{"ok": true})

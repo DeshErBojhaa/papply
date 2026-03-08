@@ -87,7 +87,7 @@ func run() error {
 
 	// Services
 	userService := service.NewUserService(userStore, encryptor)
-	emailSender := email.NewSender(cfg.ResendAPIKey, "Apply <noreply@apply.app>")
+	emailSender := email.NewSender(cfg.ResendAPIKey, "Apply <onboarding@resend.dev>")
 
 	// Handlers
 	userHandler := handler.NewUserHandler(userService, auditStore, cfg.JWTSecret, !cfg.IsDevelopment())
@@ -101,6 +101,7 @@ func run() error {
 		FrontendURL:        cfg.FrontendURL,
 		BackendURL:         backendURL(cfg),
 		SecureCookie:       !cfg.IsDevelopment(),
+		DevEmailOverride:   cfg.DevEmailOverride,
 		RedisClient:        redisClient,
 		GoogleClientID:     cfg.GoogleClientID,
 		GoogleClientSecret: cfg.GoogleClientSecret,
