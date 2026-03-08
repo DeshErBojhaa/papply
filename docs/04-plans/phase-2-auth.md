@@ -1,7 +1,7 @@
 # Phase 2: Authentication & Session Management — Implementation Plan
 
-**Status**: Not Started
-**Last Updated**: 2026-03-07
+**Status**: Complete
+**Last Updated**: 2026-03-08
 **Phase Duration**: ~7 days
 **Prerequisites**: Phase 1 complete (repo, CI, DB, health checks all working)
 
@@ -18,104 +18,126 @@
 > - Data model: `docs/03-tech_design/backend/data-model.md` (users table, audit_log)
 > - API design: `docs/03-tech_design/backend/api.md` (auth endpoints, JWT structure, middleware logic)
 > - Backend architecture: `docs/03-tech_design/backend/architecture.md` (middleware stack, domain services)
-> - Frontend architecture: `docs/03-tech_design/frontend/architecture.md` (NextAuth config, protected routes, API client)
+> - Frontend architecture: `docs/03-tech_design/frontend/architecture.md` (protected routes, API client)
 > - System overview: `docs/03-tech_design/overview.md` (auth flow sequence diagram)
 > - Business rules: `docs/02-product_spec/06-business-rules-and-constraints.md` (AUTH-01 through AUTH-07)
 > - Phase 1 plan: `docs/04-plans/phase-1-foundation.md` (what was already built)
 >
 > **Key tech decisions already made:**
-> - **Auth framework**: NextAuth.js v5 on frontend — handles magic link + OAuth, issues JWTs
-> - **Token architecture (two-token design)**:
->   - **Session token**: NextAuth JWE-encrypted cookie (browser ↔ Next.js). Not readable by Go.
->   - **Backend access token**: Separate HS256 JWT minted by Next.js, sent as `Authorization: Bearer <token>` to Go. Contains `sub`, `email`, `iat`, `exp`. Go validates this.
->   - Shared signing secret: `NEXTAUTH_SECRET` (frontend) = `JWT_SECRET` (backend)
-> - **JWT lifetime**: 24 hours. NextAuth handles refresh transparently via session callback.
-> - **Magic link delivery**: Resend (email provider). Links expire in 10 minutes (AUTH-01).
+> - **Auth issuer**: Go backend — handles magic link and OAuth flows, issues JWTs, sets cookies
+> - **Token architecture (single token)**:
+>   - Go mints an HS256-signed JWT and stores it in an `HttpOnly; Secure; SameSite=Lax` cookie
+>   - Browser sends the cookie automatically on every request (`credentials: 'include'`)
+>   - Go validates the JWT on every authenticated request
+>   - Frontend never touches the token directly — no manual `Authorization` header injection
+> - **JWT lifetime**: 24 hours
+> - **Magic link delivery**: Resend (email provider), called from Go. Links expire in 10 minutes (AUTH-01).
 > - **OAuth providers**: Google + GitHub (both optional, magic link is primary)
-> - **NextAuth database adapter**: Required for magic link verification tokens and stable user identity. Uses a **custom adapter** (`frontend/src/lib/auth-adapter.ts`) that maps to `nextauth_*` prefixed Postgres tables, keeping NextAuth storage cleanly separated from our domain `users` table.
-> - **User provisioning**: JIT (Just-In-Time) — user row created in Go backend on first authenticated API call. NextAuth adapter stores minimal identity data; Go backend's `users` table is the source of truth.
+> - **User provisioning**: JIT (Just-In-Time) — user row created in Go backend on first authenticated request. The `users` table is the single source of truth.
 > - **Email encryption**: AES-256-GCM at application level. HMAC-SHA256 `email_hash` column for deterministic lookups.
 > - **Onboarding gate**: Non-onboarded users restricted to onboarding endpoints only (enforced in Go auth middleware + frontend redirect)
+> - **CSRF protection**: `SameSite=Lax` cookie + `Origin` header check on mutations. No CSRF tokens needed.
+>
+> **Why Go-as-issuer instead of NextAuth.js?**
+> NextAuth creates a two-token problem: it encrypts its session cookie with JWE that Go can't read, forcing a second HS256 JWT for Go API calls. This means: two tokens, edge-runtime config splits, a custom adapter, three `nextauth_*` tables, and frontend JWT minting logic. Go-as-issuer eliminates all of this — single token, single cookie, Go handles everything.
 >
 > **What Phase 1 already built:**
 > - Monorepo (`backend/` + `frontend/`), CI/CD (GitHub Actions), Docker Compose
-> - Postgres pool + migrations (`001_initial.up.sql` has `users` table with all columns)
+> - Postgres pool + migrations (`001_initial.up.sql` has `users` table — will be updated in-place to add auth tables since no production data exists)
 > - Redis client, R2 storage client
-> - Health checks (`/healthz`, `/readyz`), middleware stack (recovery, request-id, logger, timeout, body-limit, sec-headers, CORS)
-> - Config loader (already reads `JWT_SECRET`, `NEXTAUTH_URL`, `EMAIL_ENCRYPTION_KEY`, `RESEND_API_KEY`)
+> - Health checks (`/healthz`, `/readyz`), middleware stack (recovery, request-id, logger, timeout, body-limit, sec-headers, CORS — already has `AllowCredentials: true`)
+> - Config loader (already reads `JWT_SECRET`, `FRONTEND_URL`, `EMAIL_ENCRYPTION_KEY`, `RESEND_API_KEY`)
 > - Error types (`errs.ErrNotFound`, `errs.ErrValidation`, `errs.ErrForbidden`, etc.)
 >
 > **Deliverable**: Users can sign up via magic link or Google/GitHub OAuth and reach the authenticated app shell. New users (no profile) are redirected to onboarding. Returning users (profile complete) are redirected to dashboard. Non-onboarded users are restricted to onboarding endpoints.
 
 ---
 
-## Token Architecture — Two-Token Design
+## Token Architecture — Single Token Design
 
-This section explains the critical design decision that drives the entire auth implementation.
-
-### Problem
-
-NextAuth.js v5 encrypts its session cookie using JWE (JSON Web Encryption). The Go backend **cannot** decode this cookie — it doesn't have the JWE decryption logic. We need a separate token for Go API calls.
-
-### Solution: Two Tokens
+### How It Works
 
 ```
-Browser ←→ Next.js:  NextAuth session cookie (JWE-encrypted, HTTP-only)
-                      Managed entirely by NextAuth. Go never sees this.
-
-Next.js → Go API:    Backend access token (HS256-signed JWT, standard format)
-                      Minted in NextAuth JWT callback. Go validates this.
+Go Backend:   Mints HS256-signed JWT → stores in HttpOnly cookie
+Browser:      Sends cookie automatically on every request (same-site)
+Go Backend:   Validates JWT on every authenticated request
 ```
 
-### Access Token Format
+No frontend token handling. No manual `Authorization` header. The browser does all the work.
+
+### JWT Format
 
 ```json
 {
-  "iss": "apply-frontend",         // Issuer — identifies token origin
-  "aud": "apply-backend",          // Audience — identifies intended consumer
-  "sub": "a1b2c3d4e5f6...",       // User ID (from NextAuth adapter, stable across sessions)
-  "email": "user@example.com",     // User email
+  "sub": "a1b2c3d4e5f6...",       // User ID (stable, from users table)
+  "email": "user@example.com",     // User email (plaintext in JWT, encrypted in DB)
+  "onboarded": true,               // Onboarding status (for frontend redirect decisions)
   "iat": 1708905600,               // Issued at (Unix timestamp)
   "exp": 1709078400                // Expires at (24h after iat)
 }
 ```
 
-- **Signing**: HS256 with shared secret (`NEXTAUTH_SECRET` = `JWT_SECRET`)
-- **Where minted**: NextAuth `jwt` callback, stored as `token.accessToken`
-- **Where exposed**: NextAuth `session` callback, as `session.accessToken`
-- **Where used**: API client reads from session, sends as `Authorization: Bearer <token>`
-- **Where validated**: Go auth middleware — validates signature, enforces `iss`, `aud`, `sub`, `email`, `exp`
+- **Signing**: HS256 with `JWT_SECRET`
+- **Where minted**: Go auth handlers (magic link callback, OAuth callback)
+- **Where stored**: `apply_session` cookie — `HttpOnly; Secure; SameSite=Lax; Path=/`
+- **Where validated**: Go auth middleware on every authenticated request
+- **Frontend access**: Next.js middleware decodes JWT payload (base64, no secret needed) for redirect logic. Client components call `GET /v1/auth/session` for auth state.
 
-### Why Not a Single Token?
+### Cookie Configuration
+
+| Attribute | Development | Production |
+|-----------|------------|------------|
+| `HttpOnly` | `true` | `true` |
+| `Secure` | `false` (HTTP) | `true` (HTTPS) |
+| `SameSite` | `Lax` | `Lax` |
+| `Path` | `/` | `/` |
+| `Domain` | `localhost` | `.yourdomain.com` |
+| `Max-Age` | `86400` (24h) | `86400` (24h) |
+
+### Cross-Origin Cookie Sharing (Development)
+
+Frontend on `:3000`, backend on `:8080` — both on `localhost`.
+
+- Cookies with `Domain=localhost` are shared across all ports on localhost
+- `SameSite=Lax` allows same-site requests (same registrable domain regardless of port)
+- CORS middleware already has `AllowCredentials: true` and specific origin (`FRONTEND_URL`)
+- Auth callbacks (magic link, OAuth) use HTTP redirects — CORS doesn't apply to navigations
+
+### Why Not NextAuth.js?
 
 | Approach | Pros | Cons |
 |----------|------|------|
-| NextAuth JWE cookie only | Simple | Go can't read it. Need BFF proxy for every API call. |
-| Custom JWT encode in NextAuth | Go can read session directly | Breaks NextAuth's security model. Session data exposed. |
-| **Two tokens (chosen)** | **Clean separation. Standard JWT for Go. NextAuth untouched.** | **Slightly more code in JWT callback.** |
+| NextAuth.js | "Standard" for Next.js | JWE cookie Go can't read → forces two tokens, adapter tables, edge-runtime splits |
+| **Go-as-issuer (chosen)** | **Single token, single cookie, Go owns everything, frontend has zero auth deps** | **OAuth callback code in Go (~100 lines per provider)** |
 
 ---
 
 ## Environment Variables — Master Reference
 
-> All auth-related env vars across both layers, with clear ownership.
+> All auth-related env vars, with clear ownership.
 
 | Variable | Layer | Required | Description |
 |----------|-------|----------|-------------|
-| `NEXTAUTH_URL` | Frontend | Yes | NextAuth canonical URL (`http://localhost:3000` in dev) |
-| `NEXTAUTH_SECRET` | Frontend | Yes | Shared signing secret (same value as `JWT_SECRET`) |
-| `AUTH_RESEND_KEY` | Frontend | Yes | Resend API key for magic link emails |
-| `AUTH_EMAIL_FROM` | Frontend | No | Sender email address (default: `Apply <noreply@yourdomain.com>`) |
-| `AUTH_GOOGLE_ID` | Frontend | No | Google OAuth client ID (optional for dev) |
-| `AUTH_GOOGLE_SECRET` | Frontend | No | Google OAuth client secret |
-| `AUTH_GITHUB_ID` | Frontend | No | GitHub OAuth client ID (optional for dev) |
-| `AUTH_GITHUB_SECRET` | Frontend | No | GitHub OAuth client secret |
-| `DATABASE_URL` | Both | Yes | Postgres connection string (NextAuth adapter + Go backend) |
-| `JWT_SECRET` | Backend | Yes | Shared signing secret (same value as `NEXTAUTH_SECRET`) |
+| `JWT_SECRET` | Backend | Yes | HS256 signing key for JWTs |
 | `EMAIL_ENCRYPTION_KEY` | Backend | Yes | AES-256 key for email encryption (32 bytes, hex-encoded) |
-| `FRONTEND_URL` | Backend | Yes | CORS origin (`http://localhost:3000` in dev) |
+| `RESEND_API_KEY` | Backend | Yes | Resend API key for magic link emails |
+| `FRONTEND_URL` | Backend | Yes | Frontend origin for CORS + auth redirects (`http://localhost:3000` in dev) |
+| `DATABASE_URL` | Backend | Yes | Postgres connection string |
+| `REDIS_URL` | Backend | Yes | Redis for OAuth state (CSRF protection) |
+| `GOOGLE_CLIENT_ID` | Backend | No | Google OAuth client ID (optional for dev) |
+| `GOOGLE_CLIENT_SECRET` | Backend | No | Google OAuth client secret |
+| `GITHUB_CLIENT_ID` | Backend | No | GitHub OAuth client ID (optional for dev) |
+| `GITHUB_CLIENT_SECRET` | Backend | No | GitHub OAuth client secret |
+| `NEXT_PUBLIC_API_URL` | Frontend | Yes | Go backend URL (`http://localhost:8080` in dev) |
+| `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED` | Frontend | No | Show Google OAuth button (`true`/`false`) |
+| `NEXT_PUBLIC_AUTH_GITHUB_ENABLED` | Frontend | No | Show GitHub OAuth button (`true`/`false`) |
 
-**Critical**: `NEXTAUTH_SECRET` and `JWT_SECRET` **must be the same value**. This is what enables Go to validate tokens minted by NextAuth.
+**Changes from Phase 1:**
+- `NEXTAUTH_URL` — **removed** (no longer needed)
+- `NEXTAUTH_SECRET` — **removed** (no longer needed)
+- `RESEND_API_KEY` — now **required** (Go sends magic link emails)
+- `EMAIL_ENCRYPTION_KEY` — now **required**
+- OAuth vars — **moved to backend** (Go handles OAuth, not frontend)
 
 ---
 
@@ -124,10 +146,10 @@ Next.js → Go API:    Backend access token (HS256-signed JWT, standard format)
 ```mermaid
 flowchart LR
     subgraph "Phase 2A"
-        A1[Custom Adapter]
-        A2[Edge Config]
-        A3[Full Config + Providers]
-        A4[Migration]
+        A1[Update 001_initial.sql]
+        A2[Config updates]
+        A3[Resend email client]
+        A4[Cookie + JWT helpers]
     end
     subgraph "Phase 2B"
         B1[Landing Page S01]
@@ -136,20 +158,25 @@ flowchart LR
     end
     subgraph "Phase 2C"
         C1[Email Encryption]
-        C2[User Store]
-        C3[User Service]
-        C4[User Handlers]
+        C2[User Domain Model]
+        C3[User Store]
+        C4[User Service]
+        C5[User Handlers]
+        C6[Response Helpers]
     end
     subgraph "Phase 2D"
-        D1[JWT Middleware]
-        D2[Onboarding Gate]
-        D3[Route Wiring]
+        D1[Magic Link Handlers]
+        D2[OAuth Handlers]
+        D3[Session + Signout]
+        D4[JWT Middleware]
+        D5[Onboarding Gate]
+        D6[Route Wiring]
     end
     subgraph "Phase 2E"
-        E1[Providers Wrapper]
-        E2[Auth Middleware]
+        E1[Auth Context + Hook]
+        E2[Next.js Middleware]
         E3[API Client]
-        E4[Placeholders]
+        E4[Placeholder Pages]
     end
     subgraph "Phase 2F"
         F1[Audit Logging]
@@ -160,17 +187,21 @@ flowchart LR
         G3[E2E Verification]
     end
 
-    A1 --> A3
+    A1 --> C3
     A2 --> A3
-    A4 --> C2
-    A3 --> B2
+    A2 --> A4
+    A3 --> D1
+    A4 --> D1 & D2 & D4
+    C1 --> C3 --> C4 --> C5
+    C2 --> C3
+    C6 --> C5
+    C4 --> D4
+    D1 & D2 & D3 --> D6
+    D4 --> D5 --> D6
+    C5 --> D6
     B1 --> B2 --> B3
-    C1 --> C2 --> C3 --> C4
-    A2 --> D1 --> D2 --> D3
-    C4 --> D3
-    A2 --> E2
     E1 --> E2 --> E3 --> E4
-    D3 --> F1
+    D6 --> F1
     F1 --> G1
     E4 --> G2
     G1 & G2 --> G3
@@ -178,440 +209,249 @@ flowchart LR
 
 ---
 
-## Sub-Phase 2A: NextAuth.js v5 Setup
+## Sub-Phase 2A: Go Auth Infrastructure
 
-**Goal**: Configure NextAuth.js with magic link (Resend) and OAuth (Google, GitHub) providers. Set up the database adapter for verification tokens and stable identity. Mint backend access tokens for Go API calls.
+**Goal**: Set up the database tables, configuration, email client, and JWT/cookie helpers needed by the auth handlers.
 
 ### Steps
 
-- [ ] **2A.1** — Install NextAuth.js v5 and dependencies
+- [x]**2A.1** — Install Go dependencies
   ```bash
-  cd frontend
-  npm install next-auth@beta
-  npm install resend                       # Magic link email delivery
-  npm install @neondatabase/serverless     # Neon serverless Postgres driver
-  npm install zod                          # Schema validation (for email input)
-  npm install jose                         # JWT signing for backend access token
+  cd backend
+  go get github.com/golang-jwt/jwt/v5
+  go get golang.org/x/oauth2
+  go get golang.org/x/crypto
   ```
 
   **Package purposes:**
-  - `next-auth@beta` — NextAuth.js v5 (Auth.js). The `beta` tag is the current recommended version.
-  - `@neondatabase/serverless` — Neon's serverless Postgres driver. Works in Next.js Edge Runtime and Node.js. Used by our custom NextAuth adapter.
-  - `jose` — Standard JWT library for creating the backend access token (HS256 signing). NextAuth doesn't expose its internal JWT in a format Go can read, so we mint our own.
-  - `zod` — Schema validation for email input on sign-in form.
+  - `golang-jwt/jwt/v5` — JWT creation (signing) and validation (parsing, signature check, expiry)
+  - `golang.org/x/oauth2` — OAuth2 client (authorization URL generation, code exchange, token fetch)
+  - `golang.org/x/crypto` — HKDF for deriving HMAC key from encryption key (email hashing)
 
-  **Why no `@auth/pg-adapter`?** The default adapter uses table names that conflict with our domain `users` table. Instead, we write a custom adapter (~100 lines) that maps to `nextauth_*` prefixed tables. This keeps NextAuth storage cleanly separated from our domain data.
+- [x]**2A.2** — Update `001_initial.up.sql` to include auth tables
 
-- [ ] **2A.2** — Create NextAuth adapter migration — `backend/internal/store/postgres/migrations/002_nextauth_adapter.up.sql`
+  **Why modify in-place instead of adding a new migration?** No production data exists. No deployed environments have run the migration. Adding ALTER TABLE + new migrations creates unnecessary complexity for a greenfield app. Cleaner to get the schema right from the start.
 
-  NextAuth's `@auth/pg-adapter` expects specific tables. These are **separate from our `users` table** — they are NextAuth's internal storage for identity and verification tokens.
+  **Changes to `backend/internal/store/postgres/migrations/001_initial.up.sql`:**
 
-  ```sql
-  -- 002_nextauth_adapter.up.sql
-  -- NextAuth.js adapter tables for magic link tokens and OAuth accounts.
-  -- These are NextAuth's internal tables — our app's users table remains the source of truth.
+  1. **`users` table**: Replace `email TEXT NOT NULL UNIQUE` with `email_hash TEXT NOT NULL UNIQUE` and keep `email TEXT NOT NULL` (no unique constraint — stores encrypted ciphertext):
+     ```sql
+     -- In CREATE TABLE users:
+     email         TEXT NOT NULL,              -- AES-256-GCM encrypted ciphertext
+     email_hash    TEXT NOT NULL UNIQUE,       -- HMAC-SHA256 hash for deterministic lookups
+     -- (remove the old: email TEXT NOT NULL UNIQUE)
+     ```
 
-  CREATE TABLE IF NOT EXISTS nextauth_users (
-      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-      name          TEXT,
-      email         TEXT UNIQUE,
-      "emailVerified" TIMESTAMPTZ,
-      image         TEXT
-  );
+  2. **Add `verification_tokens` table** (magic link tokens):
+     ```sql
+     -- Verification tokens for magic link auth (one-time use, short-lived)
+     CREATE TABLE verification_tokens (
+         token      TEXT PRIMARY KEY,
+         email      TEXT NOT NULL,
+         expires_at TIMESTAMPTZ NOT NULL,
+         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     );
+     CREATE INDEX idx_verification_tokens_email ON verification_tokens(email);
+     CREATE INDEX idx_verification_tokens_expires ON verification_tokens(expires_at);
+     ```
 
-  CREATE TABLE IF NOT EXISTS nextauth_accounts (
-      id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-      "userId"            TEXT NOT NULL REFERENCES nextauth_users(id) ON DELETE CASCADE,
-      type                TEXT NOT NULL,
-      provider            TEXT NOT NULL,
-      "providerAccountId" TEXT NOT NULL,
-      refresh_token       TEXT,
-      access_token        TEXT,
-      expires_at          INTEGER,
-      token_type          TEXT,
-      scope               TEXT,
-      id_token            TEXT,
-      session_state       TEXT,
-      UNIQUE(provider, "providerAccountId")
-  );
+  3. **Add `oauth_accounts` table** (OAuth provider links):
+     ```sql
+     -- OAuth provider account links (Google, GitHub → user)
+     CREATE TABLE oauth_accounts (
+         id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+         user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         provider            TEXT NOT NULL,
+         provider_account_id TEXT NOT NULL,
+         created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         UNIQUE(provider, provider_account_id)
+     );
+     CREATE INDEX idx_oauth_accounts_user_id ON oauth_accounts(user_id);
+     ```
 
-  CREATE TABLE IF NOT EXISTS nextauth_verification_tokens (
-      identifier TEXT NOT NULL,
-      token      TEXT NOT NULL UNIQUE,
-      expires    TIMESTAMPTZ NOT NULL
-  );
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_nextauth_vt_id_token
-      ON nextauth_verification_tokens(identifier, token);
-  ```
+  4. **Update `001_initial.down.sql`**: Add `DROP TABLE IF EXISTS oauth_accounts;` and `DROP TABLE IF EXISTS verification_tokens;` before the existing drops (order matters — FK dependencies).
 
-  **`002_nextauth_adapter.down.sql`:**
-  ```sql
-  DROP TABLE IF EXISTS nextauth_verification_tokens;
-  DROP TABLE IF EXISTS nextauth_accounts;
-  DROP TABLE IF EXISTS nextauth_users;
+  **After modification, run locally:**
+  ```bash
+  cd backend
+  make migrate-down   # rollback existing 001
+  make migrate        # re-run updated 001
   ```
 
   **Design notes:**
-  - Table names prefixed with `nextauth_` to distinguish from our app's `users` table.
-  - `@auth/pg-adapter` can be configured with custom table names (see 2A.3).
-  - `nextauth_users` stores minimal identity (email, name). Our `users` table is the full profile.
-  - `nextauth_verification_tokens` stores magic link tokens with expiry. NextAuth creates/deletes these automatically.
-  - `nextauth_accounts` links OAuth provider accounts (Google, GitHub) to NextAuth users. Enables "Sign in with Google" to find the same user as "Sign in with email".
-  - No `sessions` table — we use JWT strategy, not database sessions.
+  - `verification_tokens.token` is the primary key — tokens are unique random strings (32 bytes, hex-encoded).
+  - Tokens are deleted on use (one-time) and on new send for same email (invalidates old link).
+  - `oauth_accounts` links OAuth providers to our `users` table directly — no parallel user table.
+  - `email_hash` column uses HMAC-SHA256 (deterministic) for WHERE clause lookups since encrypted `email` is non-deterministic (random nonce per encryption).
+  - Single migration file — no migration sequencing to worry about.
 
-- [ ] **2A.3** — Create custom NextAuth adapter — `frontend/src/lib/auth-adapter.ts`
+- [x]**2A.3** — Update config — `backend/internal/config/config.go`
 
-  We write a custom adapter instead of using `@auth/pg-adapter` because the default adapter uses table names (`users`, `accounts`) that conflict with our domain tables. Our adapter maps to `nextauth_*` prefixed tables.
+  Changes:
+  1. **Remove** `NextAuthURL` field and its validation
+  2. **Add** `EmailEncryptionKey` as required
+  3. **Add** `ResendAPIKey` as required
+  4. **Add** optional OAuth fields: `GoogleClientID`, `GoogleClientSecret`, `GithubClientID`, `GithubClientSecret`
 
-  ```typescript
-  // frontend/src/lib/auth-adapter.ts
-  import type { Adapter, AdapterUser, AdapterAccount, VerificationToken } from 'next-auth/adapters';
-  import { Pool } from '@neondatabase/serverless';
+  ```go
+  // Auth — updated fields in Config struct:
+  JWTSecret          string
+  ResendAPIKey       string
+  EmailEncryptionKey string
 
-  export function NextAuthPgAdapter(pool: Pool): Adapter {
-    return {
-      async createUser(user: Omit<AdapterUser, 'id'>): Promise<AdapterUser> {
-        const { rows } = await pool.query(
-          `INSERT INTO nextauth_users (name, email, "emailVerified", image)
-           VALUES ($1, $2, $3, $4)
-           RETURNING id, name, email, "emailVerified", image`,
-          [user.name, user.email, user.emailVerified, user.image],
-        );
-        return rows[0] as AdapterUser;
-      },
+  // OAuth (optional — magic link works without these)
+  GoogleClientID     string
+  GoogleClientSecret string
+  GithubClientID     string
+  GithubClientSecret string
+  ```
 
-      async getUser(id: string): Promise<AdapterUser | null> {
-        const { rows } = await pool.query(
-          'SELECT * FROM nextauth_users WHERE id = $1',
-          [id],
-        );
-        return (rows[0] as AdapterUser) ?? null;
-      },
+  Remove from `Load()`:
+  ```go
+  // DELETE: NextAuthURL: os.Getenv("NEXTAUTH_URL"),
+  ```
 
-      async getUserByEmail(email: string): Promise<AdapterUser | null> {
-        const { rows } = await pool.query(
-          'SELECT * FROM nextauth_users WHERE email = $1',
-          [email],
-        );
-        return (rows[0] as AdapterUser) ?? null;
-      },
+  Add to `Load()`:
+  ```go
+  GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+  GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+  GithubClientID:     os.Getenv("GITHUB_CLIENT_ID"),
+  GithubClientSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
+  ```
 
-      async getUserByAccount({ providerAccountId, provider }): Promise<AdapterUser | null> {
-        const { rows } = await pool.query(
-          `SELECT u.* FROM nextauth_users u
-           JOIN nextauth_accounts a ON a."userId" = u.id
-           WHERE a.provider = $1 AND a."providerAccountId" = $2`,
-          [provider, providerAccountId],
-        );
-        return (rows[0] as AdapterUser) ?? null;
-      },
+  Update `validate()`:
+  ```go
+  // REMOVE:
+  // if c.NextAuthURL == "" { errs = append(errs, "NEXTAUTH_URL is required") }
 
-      async updateUser(user: Partial<AdapterUser> & Pick<AdapterUser, 'id'>): Promise<AdapterUser> {
-        const { rows } = await pool.query(
-          `UPDATE nextauth_users SET name = COALESCE($2, name),
-           email = COALESCE($3, email), "emailVerified" = COALESCE($4, "emailVerified"),
-           image = COALESCE($5, image) WHERE id = $1
-           RETURNING id, name, email, "emailVerified", image`,
-          [user.id, user.name, user.email, user.emailVerified, user.image],
-        );
-        return rows[0] as AdapterUser;
-      },
-
-      async deleteUser(userId: string): Promise<void> {
-        await pool.query('DELETE FROM nextauth_users WHERE id = $1', [userId]);
-      },
-
-      async linkAccount(account: AdapterAccount): Promise<void> {
-        await pool.query(
-          `INSERT INTO nextauth_accounts
-           (id, "userId", type, provider, "providerAccountId", refresh_token,
-            access_token, expires_at, token_type, scope, id_token, session_state)
-           VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-          [account.userId, account.type, account.provider, account.providerAccountId,
-           account.refresh_token, account.access_token, account.expires_at,
-           account.token_type, account.scope, account.id_token, account.session_state],
-        );
-      },
-
-      async unlinkAccount({ providerAccountId, provider }): Promise<void> {
-        await pool.query(
-          'DELETE FROM nextauth_accounts WHERE provider = $1 AND "providerAccountId" = $2',
-          [provider, providerAccountId],
-        );
-      },
-
-      async createVerificationToken(token: VerificationToken): Promise<VerificationToken> {
-        const { rows } = await pool.query(
-          `INSERT INTO nextauth_verification_tokens (identifier, token, expires)
-           VALUES ($1, $2, $3) RETURNING identifier, token, expires`,
-          [token.identifier, token.token, token.expires],
-        );
-        return rows[0] as VerificationToken;
-      },
-
-      async useVerificationToken({ identifier, token }): Promise<VerificationToken | null> {
-        const { rows } = await pool.query(
-          `DELETE FROM nextauth_verification_tokens
-           WHERE identifier = $1 AND token = $2
-           RETURNING identifier, token, expires`,
-          [identifier, token],
-        );
-        return (rows[0] as VerificationToken) ?? null;
-      },
-    };
+  // ADD:
+  if c.ResendAPIKey == "" {
+      errs = append(errs, "RESEND_API_KEY is required")
+  }
+  if c.EmailEncryptionKey == "" {
+      errs = append(errs, "EMAIL_ENCRYPTION_KEY is required")
   }
   ```
 
-  **Why custom?**
-  - `@auth/pg-adapter` uses `users`, `accounts`, `verification_token` table names — conflicts with our domain `users` table.
-  - Custom adapter gives us explicit control over table names (`nextauth_*` prefix).
-  - ~100 lines of straightforward SQL — no magic, easy to debug.
-  - No `sessions` table or `getSessionAndUser`/`createSession` methods — we use JWT strategy.
-
-- [ ] **2A.4** — Create edge-safe auth config — `frontend/src/lib/auth.config.ts`
-
-  **Why split the config?** NextAuth middleware runs on the Edge Runtime. The adapter and providers use Node.js APIs (Postgres connections, Resend HTTP calls) that aren't available on the Edge. We split the config into:
-  - `auth.config.ts` — Edge-safe: session strategy, callbacks, pages. Imported by middleware.
-  - `auth.ts` — Full: adapter, providers. Imported by API route handler.
-
-  ```typescript
-  // frontend/src/lib/auth.config.ts
-  // Edge-safe config — no adapter, no providers, no Node.js dependencies
-  import { SignJWT } from 'jose';
-  import type { NextAuthConfig } from 'next-auth';
-
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
-
-  // Mint a backend access token (HS256 JWT) for Go API calls
-  async function createAccessToken(userId: string, email: string): Promise<string> {
-    const secret = new TextEncoder().encode(process.env.NEXTAUTH_SECRET);
-    return new SignJWT({ email })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(userId)
-      .setIssuer('apply-frontend')
-      .setAudience('apply-backend')
-      .setIssuedAt()
-      .setExpirationTime('24h')
-      .sign(secret);
+  **Helper methods:**
+  ```go
+  // GoogleOAuthConfigured returns true if Google OAuth credentials are set.
+  func (c *Config) GoogleOAuthConfigured() bool {
+      return c.GoogleClientID != "" && c.GoogleClientSecret != ""
   }
 
-  // Fetch onboarding status from Go backend
-  async function fetchOnboardingStatus(accessToken: string): Promise<boolean> {
-    try {
-      const res = await fetch(`${API_BASE}/v1/users/me`, {
-        headers: { 'Authorization': `Bearer ${accessToken}` },
-      });
-      if (!res.ok) return false;
-      const user = await res.json();
-      return user.onboarded === true;
-    } catch {
-      return false;
-    }
-  }
-
-  export const authConfig: NextAuthConfig = {
-    session: {
-      strategy: 'jwt',
-      maxAge: 24 * 60 * 60, // 24 hours
-    },
-
-    pages: {
-      signIn: '/auth/signin',
-      verifyRequest: '/auth/verify',
-    },
-
-    callbacks: {
-      async jwt({ token, user, trigger }) {
-        // On first sign-in, persist the adapter-assigned user ID
-        if (user?.id) {
-          token.sub = user.id;
-          token.email = user.email ?? '';
-        }
-
-        // Mint backend access token on every JWT creation/rotation
-        if (token.sub && token.email) {
-          token.accessToken = await createAccessToken(
-            token.sub,
-            token.email as string,
-          );
-        }
-
-        // Fetch onboarding status on sign-in and on explicit session update
-        // Frontend calls session.update() after completing onboarding to refresh this
-        if ((trigger === 'signIn' || trigger === 'update') && token.accessToken) {
-          token.onboarded = await fetchOnboardingStatus(token.accessToken as string);
-        }
-
-        return token;
-      },
-
-      async session({ session, token }) {
-        session.user.id = token.sub ?? '';
-        session.accessToken = token.accessToken as string;
-        (session as any).onboarded = token.onboarded ?? false;
-        return session;
-      },
-    },
-
-    secret: process.env.NEXTAUTH_SECRET,
-  };
-  ```
-
-  **Key design points:**
-  1. **`iss` and `aud` claims**: Access token includes `iss: "apply-frontend"` and `aud: "apply-backend"` for token scoping. Go middleware validates both.
-  2. **Onboarding status** (`token.onboarded`): Fetched from Go backend on sign-in (`trigger === 'signIn'`). Stored in JWT and exposed in session. Enables frontend middleware to redirect new users to `/onboarding` without a page flash.
-  3. **Edge-safe**: No Postgres imports, no provider imports. Only `jose` (Edge-compatible).
-
-- [ ] **2A.5** — Create full auth config — `frontend/src/lib/auth.ts`
-
-  ```typescript
-  // frontend/src/lib/auth.ts
-  // Full config — adapter + providers. Used by API route handler only.
-  import NextAuth from 'next-auth';
-  import Google from 'next-auth/providers/google';
-  import GitHub from 'next-auth/providers/github';
-  import Resend from 'next-auth/providers/resend';
-  import { Pool } from '@neondatabase/serverless';
-  import { NextAuthPgAdapter } from './auth-adapter';
-  import { authConfig } from './auth.config';
-
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-
-  // Build providers list — OAuth providers only registered when credentials are set
-  const providers: any[] = [
-    Resend({
-      apiKey: process.env.AUTH_RESEND_KEY,
-      from: process.env.AUTH_EMAIL_FROM || 'Apply <noreply@yourdomain.com>',
-      maxAge: 10 * 60, // AUTH-01: Magic link expires after 10 minutes
-    }),
-  ];
-
-  if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
-    providers.push(
-      Google({
-        clientId: process.env.AUTH_GOOGLE_ID,
-        clientSecret: process.env.AUTH_GOOGLE_SECRET,
-        allowDangerousEmailAccountLinking: true,
-      }),
-    );
-  }
-
-  if (process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET) {
-    providers.push(
-      GitHub({
-        clientId: process.env.AUTH_GITHUB_ID,
-        clientSecret: process.env.AUTH_GITHUB_SECRET,
-        allowDangerousEmailAccountLinking: true,
-      }),
-    );
-  }
-
-  export const {
-    handlers,
-    signIn,
-    signOut,
-    auth,
-  } = NextAuth({
-    ...authConfig,
-    adapter: NextAuthPgAdapter(pool),
-    providers,
-  });
-  ```
-
-  **Design decisions:**
-  1. **`NextAuthPgAdapter(pool)`**: Our custom adapter from 2A.3. Maps to `nextauth_*` tables.
-  2. **`maxAge: 10 * 60`** on Resend: Enforces AUTH-01 (10-minute magic link expiry).
-  3. **`allowDangerousEmailAccountLinking: true`**: Allows same email across magic link and OAuth. Safe because both methods verify email ownership.
-  4. **`session.strategy: 'jwt'`** (from base config): Despite having a database adapter, we use JWT sessions. The adapter stores identity and verification tokens only, not sessions.
-  5. **Spreads `authConfig`**: Inherits callbacks, pages, session strategy from edge-safe config.
-
-- [ ] **2A.6** — Create `frontend/src/app/api/auth/[...nextauth]/route.ts` (NextAuth API route)
-  ```typescript
-  // frontend/src/app/api/auth/[...nextauth]/route.ts
-  import { handlers } from '@/lib/auth';
-
-  export const { GET, POST } = handlers;
-  ```
-
-  **What this does:** NextAuth.js v5 exposes GET and POST handlers for `/api/auth/*` routes. These handle:
-  - `POST /api/auth/signin/resend` — sends the magic link email
-  - `POST /api/auth/signin/google` / `github` — initiates OAuth flow
-  - `GET /api/auth/callback/resend` — verifies magic link token, creates session
-  - `GET /api/auth/callback/google` / `github` — handles OAuth callback
-  - `GET /api/auth/session` — returns current session (used by `useSession()` hook)
-  - `POST /api/auth/signout` — destroys session
-
-- [ ] **2A.7** — Create auth type extensions — `frontend/src/types/auth.ts`
-
-  Extend NextAuth's default types to include our custom fields:
-
-  ```typescript
-  // frontend/src/types/auth.ts
-  import 'next-auth';
-  import 'next-auth/jwt';
-
-  declare module 'next-auth' {
-    interface Session {
-      user: {
-        id: string;
-        email: string;
-        name?: string | null;
-        image?: string | null;
-      };
-      accessToken: string;
-      onboarded: boolean;
-    }
-  }
-
-  declare module 'next-auth/jwt' {
-    interface JWT {
-      sub: string;
-      email: string;
-      accessToken?: string;
-      onboarded?: boolean;
-    }
+  // GithubOAuthConfigured returns true if GitHub OAuth credentials are set.
+  func (c *Config) GithubOAuthConfigured() bool {
+      return c.GithubClientID != "" && c.GithubClientSecret != ""
   }
   ```
 
-  **Why type extensions?** NextAuth's default `Session` type doesn't include `accessToken`, `onboarded`, or `user.id`. Without these declarations, TypeScript will show errors when accessing `session.accessToken` or `session.onboarded`.
+- [x]**2A.4** — Create Resend email client — `backend/internal/email/resend.go`
 
-- [ ] **2A.8** — Update `frontend/.env.example` with auth environment variables
+  Simple HTTP client for Resend API. No SDK needed — just a POST request.
 
-  ```env
-  # === NextAuth.js v5 ===
-  NEXTAUTH_URL=http://localhost:3000
-  NEXTAUTH_SECRET=dev-nextauth-secret-change-in-production
-  # IMPORTANT: NEXTAUTH_SECRET must equal JWT_SECRET in backend/.env
+  ```go
+  // backend/internal/email/resend.go
+  package email
 
-  # Database (same as backend — NextAuth adapter needs it)
-  DATABASE_URL=postgres://apply:apply@localhost:5432/apply?sslmode=disable
+  // Sender sends transactional emails via Resend.
+  type Sender struct {
+      apiKey string
+      from   string
+  }
 
-  # Magic Link — Resend (required)
-  AUTH_RESEND_KEY=re_dev_xxxx
-  AUTH_EMAIL_FROM=Apply <noreply@yourdomain.com>
+  // NewSender creates a Resend email sender.
+  func NewSender(apiKey, from string) *Sender
 
-  # OAuth — Google (optional for local dev)
-  AUTH_GOOGLE_ID=
-  AUTH_GOOGLE_SECRET=
-
-  # OAuth — GitHub (optional for local dev)
-  AUTH_GITHUB_ID=
-  AUTH_GITHUB_SECRET=
-
-  # === API ===
-  NEXT_PUBLIC_API_URL=http://localhost:8080
+  // SendMagicLink sends a magic link email to the given address.
+  // The link points to the backend callback endpoint.
+  func (s *Sender) SendMagicLink(to, callbackURL string) error
   ```
 
-- [ ] **2A.9** — Update root `.env.example` with new variables
-  - Add the frontend auth variables to the root `.env.example`
-  - Add comment: `# NEXTAUTH_SECRET and JWT_SECRET MUST be the same value`
-  - Add `DATABASE_URL` to the frontend section (same value as backend — NextAuth adapter needs it)
+  **Implementation notes:**
+  - POST to `https://api.resend.com/emails` with JSON body: `{ "from", "to", "subject", "html" }`
+  - Subject: `"Sign in to Apply"`
+  - HTML body: clean, minimal email with the magic link button and "Link expires in 10 minutes" note
+  - API key in `Authorization: Bearer {apiKey}` header
+  - `from` defaults to `Apply <noreply@yourdomain.com>` if not configured
+  - Returns error with context on failure (non-2xx response, network error)
+
+- [x]**2A.5** — Create JWT + cookie helpers — `backend/internal/auth/token.go`
+
+  ```go
+  // backend/internal/auth/token.go
+  package auth
+
+  import (
+      "net/http"
+      "time"
+      "github.com/golang-jwt/jwt/v5"
+  )
+
+  const (
+      CookieName = "apply_session"
+      TokenTTL   = 24 * time.Hour
+  )
+
+  // Claims represents the JWT payload.
+  type Claims struct {
+      jwt.RegisteredClaims
+      Email     string `json:"email"`
+      Onboarded bool   `json:"onboarded"`
+  }
+
+  // MintToken creates an HS256-signed JWT with the given claims.
+  func MintToken(secret, userID, email string, onboarded bool) (string, error)
+
+  // ParseToken validates and parses an HS256-signed JWT.
+  // Checks: signature, expiry, non-empty sub and email.
+  func ParseToken(tokenString, secret string) (*Claims, error)
+
+  // SetSessionCookie writes the JWT as an HttpOnly cookie on the response.
+  func SetSessionCookie(w http.ResponseWriter, token string, secure bool)
+
+  // ClearSessionCookie removes the session cookie.
+  func ClearSessionCookie(w http.ResponseWriter, secure bool)
+
+  // CookieDomain returns the appropriate domain for cookies:
+  // "localhost" in development, derived from FRONTEND_URL in production.
+  func CookieDomain(frontendURL string, isDev bool) string
+  ```
+
+  **Cookie helper implementation:**
+  ```go
+  func SetSessionCookie(w http.ResponseWriter, token string, secure bool) {
+      http.SetCookie(w, &http.Cookie{
+          Name:     CookieName,
+          Value:    token,
+          Path:     "/",
+          MaxAge:   int(TokenTTL.Seconds()),
+          HttpOnly: true,
+          Secure:   secure,
+          SameSite: http.SameSiteLaxMode,
+      })
+  }
+  ```
+
+  **Why no `iss`/`aud` claims?** Go is both issuer and validator — there's no cross-service trust boundary where these claims add value. If we add more services later, we can add them then.
+
+- [x]**2A.6** — Add `ErrUnauthorized` to errs package — `backend/internal/errs/errors.go`
+
+  The existing errs package has no 401 error type. Auth middleware needs one.
+
+  ```go
+  ErrUnauthorized = &DomainError{Code: "unauthorized", Status: http.StatusUnauthorized}
+
+  func NewUnauthorized(format string, args ...any) error {
+      return &DomainError{Code: ErrUnauthorized.Code, Message: fmt.Sprintf(format, args...), Status: ErrUnauthorized.Status}
+  }
+  ```
 
 ---
 
 ## Sub-Phase 2B: Auth Pages (Frontend)
 
-**Goal**: Build the three auth screens — Landing Page (S01), Sign In (S02), and Verify Email (S03).
+**Goal**: Build the three auth screens — Landing Page (S01), Sign In (S02), and Verify Email (S03). Forms interact with Go backend endpoints directly.
 
 ### Screen Flow
 
@@ -627,7 +467,7 @@ flowchart LR
 
 ### Steps
 
-- [ ] **2B.1** — Install UI dependencies
+- [x]**2B.1** — Install UI dependencies
   ```bash
   cd frontend
   # shadcn/ui init (sets up component infrastructure)
@@ -636,16 +476,21 @@ flowchart LR
   npx shadcn@latest add button input card separator label
   # Icon library
   npm install lucide-react
-  # Form management
-  npm install react-hook-form @hookform/resolvers
+  # Form management + validation
+  npm install react-hook-form @hookform/resolvers zod
   ```
 
   **Why these packages?**
-  - `shadcn/ui` — Accessible, customizable UI components built on Radix. Components are copied into `src/components/ui/` — no runtime dependency.
+  - `shadcn/ui` — Accessible, customizable UI components built on Radix. Components copied into `src/components/ui/` — no runtime dependency.
   - `lucide-react` — Icon library (consistent, tree-shakable)
-  - `react-hook-form` + `@hookform/resolvers` — Performant form management with zod schema validation
+  - `react-hook-form` + `@hookform/resolvers` + `zod` — Performant form management with schema validation
 
-- [ ] **2B.2** — Create Landing Page (S01) — `frontend/src/app/page.tsx`
+  **NOT needed (vs old plan):**
+  - ~~`next-auth`~~ — Go handles auth
+  - ~~`jose`~~ — No frontend JWT minting
+  - ~~`@neondatabase/serverless`~~ — Frontend doesn't touch the database
+
+- [x]**2B.2** — Create Landing Page (S01) — `frontend/src/app/page.tsx`
 
   **Route**: `/` (unauthenticated, server-rendered)
 
@@ -665,7 +510,7 @@ flowchart LR
 
   **Implementation notes:**
   - **Server component** (no `'use client'`) — static content, only `Link` elements for navigation
-  - Check session server-side with `auth()`. If authenticated, redirect to `/dashboard`.
+  - Redirect authenticated users server-side (check cookie existence)
   - Extract into components:
     - `src/components/landing/hero.tsx` — Hero section with CTAs
     - `src/components/landing/features.tsx` — 3-column feature card grid
@@ -682,7 +527,7 @@ flowchart LR
           └── features.tsx            # Feature card grid
   ```
 
-- [ ] **2B.3** — Create Sign In Page (S02) — `frontend/src/app/auth/signin/page.tsx`
+- [x]**2B.3** — Create Sign In Page (S02) — `frontend/src/app/auth/signin/page.tsx`
 
   **Route**: `/auth/signin` (unauthenticated, client component)
 
@@ -695,8 +540,8 @@ flowchart LR
   | Email input | Placeholder: "you@example.com", validated with zod |
   | Submit button | "Send Magic Link" |
   | Divider | "or continue with" |
-  | Google OAuth button | Calls `signIn('google')` |
-  | GitHub OAuth button | Calls `signIn('github')` |
+  | Google OAuth button | Redirects to `{API_BASE}/v1/auth/google` |
+  | GitHub OAuth button | Redirects to `{API_BASE}/v1/auth/github` |
   | Legal footer | "By signing in, you agree to our Terms and Privacy Policy" |
 
   **Implementation details:**
@@ -707,14 +552,14 @@ flowchart LR
       email: z.string().email('Please enter a valid email address'),
     });
     ```
-  - On email submit: call `signIn('resend', { email, redirect: false })` → on success, `router.push('/auth/verify?email=...')`
-  - On OAuth click: call `signIn('google', { callbackUrl: '/dashboard' })` or `signIn('github', { callbackUrl: '/dashboard' })`
-  - **Conditional OAuth buttons**: Only show Google/GitHub buttons if the corresponding provider is configured. Pass available providers from server to client via props or a config endpoint. This matches the conditional provider registration in `auth.ts`.
+  - On email submit: POST to `{API_BASE}/v1/auth/magic-link` with `{ email }` and `credentials: 'include'`. On success, `router.push('/auth/verify?email=...')`
+  - On OAuth click: `window.location.href = '{API_BASE}/v1/auth/google'` (or github). This navigates to Go, which redirects to the OAuth provider.
+  - **Conditional OAuth buttons**: Show/hide based on `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED` and `NEXT_PUBLIC_AUTH_GITHUB_ENABLED` env vars.
   - **Loading state**: Disable submit button + show spinner during API call
-  - **Error state**: Show inline error below email input if validation fails or NextAuth returns an error
+  - **Error state**: Show inline error below email input if validation fails or API returns an error
   - Centered card layout on gradient background
 
-- [ ] **2B.4** — Create Verify Email Page (S03) — `frontend/src/app/auth/verify/page.tsx`
+- [x]**2B.4** — Create Verify Email Page (S03) — `frontend/src/app/auth/verify/page.tsx`
 
   **Route**: `/auth/verify` (unauthenticated, client component)
 
@@ -726,7 +571,7 @@ flowchart LR
   | Heading | "Check your email" |
   | Email display | Shows the user's email from URL query param |
   | Instructions | "Click the link in the email to sign in. The link expires in 10 minutes." |
-  | Resend button | "Resend Email" — re-triggers `signIn('resend', { email })` |
+  | Resend button | "Resend Email" — re-triggers `POST /v1/auth/magic-link` |
   | Back link | "Use Different Email" → navigates to `/auth/signin` |
   | Help text | "Check your spam folder if you don't see it" |
 
@@ -734,14 +579,14 @@ flowchart LR
   - **Client component** — needs `useSearchParams()` and resend functionality
   - Email from query param: `/auth/verify?email=user@example.com`
   - **Resend cooldown**: After clicking "Resend Email", disable button for 60 seconds with countdown timer. Prevents email spam.
-  - This page is **informational only** — token verification happens when user clicks the magic link, which hits NextAuth's callback route directly.
+  - This page is **informational only** — token verification happens when user clicks the magic link, which hits Go's callback endpoint directly.
   - Centered card layout (same gradient as S02)
 
   **Business rules:**
-  - AUTH-01: Magic link expires after 10 minutes (configured in Resend provider `maxAge`)
-  - Resend invalidates the previous token (NextAuth deletes old token on new send)
+  - AUTH-01: Magic link expires after 10 minutes (configured in Go handler)
+  - Resend invalidates the previous token (Go deletes old tokens for same email)
 
-- [ ] **2B.5** — Create auth layout — `frontend/src/app/auth/layout.tsx`
+- [x]**2B.5** — Create auth layout — `frontend/src/app/auth/layout.tsx`
 
   Shared layout for `/auth/*` pages:
   ```typescript
@@ -790,40 +635,9 @@ flowchart LR
 
 **Why two operations?** AES-256-GCM is non-deterministic (random nonce per encryption). The same email encrypted twice produces different ciphertext, so you can't use `WHERE email = <ciphertext>`. The HMAC-SHA256 hash is deterministic — same email always produces the same hash — enabling lookups.
 
-### Schema Adjustment
-
-The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryption, we need to adjust:
-- `email` column stores encrypted ciphertext (still TEXT, but content changes)
-- Add `email_hash` column (TEXT, UNIQUE) for deterministic lookups
-- The UNIQUE constraint moves from `email` to `email_hash`
-
-> **Decision point**: Either create a new migration `003_users_email_encryption.up.sql` to add `email_hash` and drop the UNIQUE constraint on `email`, OR modify the Phase 1 migration before it's merged to main. Since Phase 1 is still on a feature branch, modifying the initial migration is cleaner.
-
 ### Steps
 
-- [ ] **2C.1** — Modify Phase 1 migration to add `email_hash` column
-
-  Since Phase 1 is still on a feature branch (`feat/phase-1-foundation`, PR #31, not yet merged to `main`), we modify the existing migration directly. This is cleaner than adding a separate migration.
-
-  **Update `backend/internal/store/postgres/migrations/001_initial.up.sql`:**
-  - Change the `users` table `email` column — it now stores AES-256-GCM encrypted ciphertext
-  - Add `email_hash TEXT NOT NULL UNIQUE` column for deterministic lookups
-  - Remove the UNIQUE constraint from `email` (encrypted ciphertext is non-deterministic, can't use for uniqueness)
-  - The UNIQUE constraint moves to `email_hash`
-
-  ```sql
-  -- In the users CREATE TABLE:
-  email       TEXT NOT NULL,                  -- AES-256-GCM encrypted ciphertext (base64)
-  email_hash  TEXT NOT NULL UNIQUE,           -- HMAC-SHA256 hash for deterministic lookups
-  ```
-
-  **Migration sequence (definitive):**
-  | Number | File | Purpose |
-  |--------|------|---------|
-  | 001 | `001_initial.up.sql` | All domain tables (users with email_hash, jobs, resumes, etc.) |
-  | 002 | `002_nextauth_adapter.up.sql` | NextAuth adapter tables (nextauth_users, accounts, verification_tokens) |
-
-- [ ] **2C.2** — Create `backend/internal/crypto/email.go` (email encryption utilities)
+- [x]**2C.1** — Create `backend/internal/crypto/email.go` (email encryption utilities)
 
   ```go
   // backend/internal/crypto/email.go
@@ -858,7 +672,7 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
   - Email is lowercased and trimmed before encryption/hashing (normalize)
   - This is a pure utility with no database dependency — easy to unit test
 
-- [ ] **2C.3** — Create `backend/internal/domain/user.go` (User domain model)
+- [x]**2C.2** — Create `backend/internal/domain/user.go` (User domain model)
 
   ```go
   // backend/internal/domain/user.go
@@ -887,7 +701,7 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
 
   **Directory decision:** Create `backend/internal/domain/` for shared domain types. This avoids circular imports between `store/`, `handler/`, and `service/` packages. The `domain` package has zero dependencies — it only defines types.
 
-- [ ] **2C.4** — Create `backend/internal/store/postgres/user_store.go` (UserStore implementation)
+- [x]**2C.3** — Create `backend/internal/store/postgres/user_store.go` (UserStore implementation)
 
   **Interface:**
   ```go
@@ -942,7 +756,7 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
   - Store returns encrypted email in the `Email` field — the service layer decrypts before returning to handlers.
   - Use `pgx.Row.Scan()` directly — no ORM. Match Phase 1 patterns (`postgres.go`, `migrate.go`).
 
-- [ ] **2C.5** — Create `backend/internal/service/user_service.go` (User domain service)
+- [x]**2C.4** — Create `backend/internal/service/user_service.go` (User domain service)
 
   The service sits between handlers and store. It handles encryption/decryption and business logic.
 
@@ -963,33 +777,27 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
   // CompleteOnboarding marks the user as onboarded (idempotent).
   func (s *UserService) CompleteOnboarding(ctx context.Context, userID string) error
 
-  // FindOrCreate is called by auth middleware for JIT provisioning.
+  // FindOrCreate is called by auth handlers and middleware for JIT provisioning.
   // Encrypts email before store operations.
-  func (s *UserService) FindOrCreate(ctx context.Context, id, email string) (*MinimalUser, error)
+  func (s *UserService) FindOrCreate(ctx context.Context, id, email string) (*domain.User, error)
 
   // DeleteUser removes user and all associated data (GDPR Article 17).
   func (s *UserService) DeleteUser(ctx context.Context, userID string) error
   ```
 
-  **`FindOrCreate` flow (called by auth middleware):**
+  **`FindOrCreate` flow (called by auth handlers after magic link / OAuth verification):**
   ```
-  1. Receive plain email from JWT claims
+  1. Receive plain email from verified auth flow
   2. Hash email → emailHash
-  3. Call store.FindOrCreate(id, encrypt(email), emailHash)
-  4. Return MinimalUser{ID, Onboarded} (middleware only needs these fields)
-  ```
-
-  **`MinimalUser`** — used by auth middleware to avoid returning full profile:
-  ```go
-  type MinimalUser struct {
-      ID        string
-      Onboarded bool
-  }
+  3. Try store.FindByEmailHash(emailHash)
+  4. If found → return existing user
+  5. If not found → encrypt email, call store.Create(id, encryptedEmail, emailHash)
+  6. Return user
   ```
 
   **Why a service layer?** Later phases add business rules (e.g., Phase 5: trigger match recomputation on skill changes). Having the service from the start keeps handlers thin and business logic testable.
 
-- [ ] **2C.6** — Create `backend/internal/handler/user.go` (User HTTP handlers)
+- [x]**2C.5** — Create `backend/internal/handler/user.go` (User HTTP handlers)
 
   **Endpoints for Phase 2:**
 
@@ -1014,38 +822,20 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
           respondError(w, err)
           return
       }
-      respondJSON(w, http.StatusOK, user)
+      respondJSON(w, http.StatusOK, toUserResponse(user))
   }
 
   // UpdateProfile — PUT /v1/users/me
   // Request: { "name": "...", "region": "...", "seniority": "...", ... }
-  func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
-      userID, _ := middleware.UserIDFromContext(r.Context())
-      var req service.UpdateProfileRequest
-      if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-          respondError(w, errs.NewValidation("invalid request body"))
-          return
-      }
-      user, err := h.service.UpdateProfile(r.Context(), userID, req)
-      if err != nil {
-          respondError(w, err)
-          return
-      }
-      respondJSON(w, http.StatusOK, user)
-  }
+  func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request)
 
   // CompleteOnboarding — POST /v1/users/me/onboarding
-  func (h *UserHandler) CompleteOnboarding(w http.ResponseWriter, r *http.Request) {
-      userID, _ := middleware.UserIDFromContext(r.Context())
-      if err := h.service.CompleteOnboarding(r.Context(), userID); err != nil {
-          respondError(w, err)
-          return
-      }
-      respondJSON(w, http.StatusOK, map[string]string{"message": "Onboarding complete"})
-  }
+  func (h *UserHandler) CompleteOnboarding(w http.ResponseWriter, r *http.Request)
   ```
 
-- [ ] **2C.7** — Create `backend/internal/handler/response.go` (JSON response helpers)
+  **`toUserResponse`** maps the domain `User` to a JSON-safe response (excludes internal fields, formats timestamps).
+
+- [x]**2C.6** — Create `backend/internal/handler/response.go` (JSON response helpers)
 
   ```go
   // respondJSON writes a JSON response with the given status code.
@@ -1068,48 +858,242 @@ The Phase 1 migration created `users.email TEXT NOT NULL UNIQUE`. With encryptio
 
 ---
 
-## Sub-Phase 2D: Go Backend Auth Middleware
+## Sub-Phase 2D: Go Auth Handlers & JWT Middleware
 
-**Goal**: JWT validation middleware that validates backend access tokens, extracts user identity, provisions users on first request, and enforces the onboarding gate.
+**Goal**: Implement the auth flow endpoints (magic link, OAuth, session, signout), JWT validation middleware, and the onboarding gate. Wire everything into the server.
 
-### Auth Flow — Backend Perspective
+### Auth Flow — Full Sequence
 
 ```mermaid
 sequenceDiagram
     participant Browser
     participant NextJS as Next.js
     participant GoAPI as Go Backend
+    participant Resend
+    participant Google
 
-    Browser->>NextJS: Request (session cookie)
-    NextJS->>NextJS: Read session, get accessToken
-    Browser->>GoAPI: API call + Authorization: Bearer <accessToken>
+    Note over Browser,GoAPI: Magic Link Flow
+    Browser->>NextJS: Submit email on /auth/signin
+    NextJS->>GoAPI: POST /v1/auth/magic-link {email}
+    GoAPI->>GoAPI: Generate token, store in verification_tokens
+    GoAPI->>Resend: Send email with callback link
+    GoAPI-->>NextJS: 200 OK
+    NextJS->>Browser: Redirect to /auth/verify
 
-    GoAPI->>GoAPI: 1. Extract Bearer token from header
-    GoAPI->>GoAPI: 2. Validate JWT (HS256 only, check exp)
-    GoAPI->>GoAPI: 3. Extract sub (user_id) + email
-    GoAPI->>GoAPI: 4. FindOrCreate user in DB (JIT)
+    Browser->>Browser: User clicks link in email
+    Browser->>GoAPI: GET /v1/auth/callback/magic-link?token=xxx
+    GoAPI->>GoAPI: Verify token, find/create user, mint JWT
+    GoAPI-->>Browser: Set-Cookie: apply_session=JWT + 302 redirect
 
-    alt User not found
-        GoAPI->>GoAPI: Create user (INSERT ON CONFLICT DO NOTHING)
+    alt New User
+        Browser->>NextJS: GET /onboarding (cookie sent automatically)
+    else Returning User
+        Browser->>NextJS: GET /dashboard (cookie sent automatically)
     end
 
-    alt User not onboarded + route not in allowlist
-        GoAPI-->>Browser: 403 "Complete onboarding first"
-    end
+    Note over Browser,Google: OAuth Flow (Google)
+    Browser->>GoAPI: GET /v1/auth/google (navigation)
+    GoAPI->>GoAPI: Generate state, store in Redis
+    GoAPI-->>Browser: 302 → Google auth URL
+    Browser->>Google: User authorizes
+    Google-->>Browser: 302 → /v1/auth/callback/google?code=xxx&state=yyy
+    Browser->>GoAPI: GET /v1/auth/callback/google?code=xxx&state=yyy
+    GoAPI->>GoAPI: Validate state, exchange code, get email
+    GoAPI->>GoAPI: Find/create user, link OAuth account, mint JWT
+    GoAPI-->>Browser: Set-Cookie + 302 redirect
 
-    GoAPI->>GoAPI: 5. Inject user_id into context
-    GoAPI-->>Browser: Response
+    Note over Browser,GoAPI: Authenticated API Call
+    Browser->>GoAPI: GET /v1/users/me (cookie sent automatically)
+    GoAPI->>GoAPI: Validate JWT from cookie, extract user_id
+    GoAPI-->>Browser: 200 {user profile}
 ```
 
 ### Steps
 
-- [ ] **2D.1** — Install Go JWT library
-  ```bash
-  cd backend
-  go get github.com/golang-jwt/jwt/v5
+- [x]**2D.1** — Create `backend/internal/store/postgres/token_store.go` (verification token store)
+
+  ```go
+  type TokenStore interface {
+      Create(ctx context.Context, token, email string, expiresAt time.Time) error
+      FindAndDelete(ctx context.Context, token string) (email string, err error)
+      DeleteByEmail(ctx context.Context, email string) error
+      DeleteExpired(ctx context.Context) (int64, error)
+  }
   ```
 
-- [ ] **2D.2** — Create `backend/internal/middleware/auth.go` (JWT validation + onboarding gate)
+  **Key SQL queries:**
+  ```sql
+  -- Create (store new magic link token)
+  INSERT INTO verification_tokens (token, email, expires_at)
+  VALUES ($1, $2, $3);
+
+  -- FindAndDelete (verify + consume in one atomic operation)
+  DELETE FROM verification_tokens
+  WHERE token = $1 AND expires_at > NOW()
+  RETURNING email;
+
+  -- DeleteByEmail (invalidate old tokens on resend)
+  DELETE FROM verification_tokens WHERE email = $1;
+
+  -- DeleteExpired (cleanup — called opportunistically)
+  DELETE FROM verification_tokens WHERE expires_at <= NOW();
+  ```
+
+  **Design:** `FindAndDelete` is atomic — the token is consumed (deleted) in the same query that reads it. No TOCTOU race.
+
+- [x]**2D.2** — Create `backend/internal/store/postgres/oauth_store.go` (OAuth account store)
+
+  ```go
+  type OAuthStore interface {
+      FindUserByProvider(ctx context.Context, provider, providerAccountID string) (*domain.User, error)
+      LinkAccount(ctx context.Context, userID, provider, providerAccountID string) error
+  }
+  ```
+
+  **Key SQL queries:**
+  ```sql
+  -- FindUserByProvider (find existing user by OAuth provider account)
+  SELECT u.id, u.email, u.email_hash, u.onboarded, ...
+  FROM users u
+  JOIN oauth_accounts oa ON oa.user_id = u.id
+  WHERE oa.provider = $1 AND oa.provider_account_id = $2;
+
+  -- LinkAccount (upsert — handle re-linking same provider)
+  INSERT INTO oauth_accounts (user_id, provider, provider_account_id)
+  VALUES ($1, $2, $3)
+  ON CONFLICT (provider, provider_account_id) DO NOTHING;
+  ```
+
+- [x]**2D.3** — Create magic link handlers — `backend/internal/handler/auth.go`
+
+  ```go
+  type AuthHandler struct {
+      tokenStore   TokenStore
+      oauthStore   OAuthStore
+      userService  *service.UserService
+      emailSender  *email.Sender
+      jwtSecret    string
+      frontendURL  string
+      secureCookie bool
+      // OAuth configs (may be nil if not configured)
+      googleOAuth  *oauth2.Config
+      githubOAuth  *oauth2.Config
+      redisClient  *redis.Client
+  }
+
+  func NewAuthHandler(...) *AuthHandler
+  ```
+
+  **`POST /v1/auth/magic-link`** — Send magic link email:
+  ```go
+  func (h *AuthHandler) SendMagicLink(w http.ResponseWriter, r *http.Request) {
+      // 1. Parse + validate email from request body
+      // 2. Normalize email (lowercase, trim)
+      // 3. Delete any existing tokens for this email (invalidate old links)
+      // 4. Generate secure random token (32 bytes, hex-encoded)
+      // 5. Store token in verification_tokens with 10-minute expiry
+      // 6. Build callback URL: {BACKEND_BASE}/v1/auth/callback/magic-link?token={token}
+      // 7. Send email via Resend
+      // 8. Return 200 { "ok": true }
+  }
+  ```
+
+  **`GET /v1/auth/callback/magic-link`** — Verify magic link (user clicks link in email):
+  ```go
+  func (h *AuthHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Request) {
+      // 1. Extract token from query param
+      // 2. FindAndDelete token from verification_tokens (atomic: verify + consume)
+      // 3. If not found or expired → redirect to {FRONTEND_URL}/auth/signin?error=invalid_link
+      // 4. Find or create user by email (via userService.FindOrCreate)
+      // 5. Mint JWT with user ID, email, onboarded status
+      // 6. Set session cookie
+      // 7. Redirect to {FRONTEND_URL}/dashboard (if onboarded) or /onboarding (if not)
+  }
+  ```
+
+  **Security:**
+  - Token is 32 bytes of `crypto/rand` → 64 hex chars → 256 bits of entropy
+  - One-time use: `FindAndDelete` consumes the token atomically
+  - 10-minute expiry enforced at DB level (`expires_at > NOW()`)
+  - Old tokens invalidated on resend (`DeleteByEmail`)
+
+- [x]**2D.4** — Create OAuth handlers (in same `auth.go`)
+
+  **`GET /v1/auth/google`** — Start Google OAuth:
+  ```go
+  func (h *AuthHandler) GoogleRedirect(w http.ResponseWriter, r *http.Request) {
+      // 1. If Google OAuth not configured → redirect to signin with error
+      // 2. Generate random state (32 bytes, hex)
+      // 3. Store state in Redis with 10-minute TTL (CSRF protection)
+      // 4. Build Google auth URL with: client_id, redirect_uri, state, scope=openid+email+profile
+      // 5. Redirect 302 to Google
+  }
+  ```
+
+  **`GET /v1/auth/callback/google`** — Google OAuth callback:
+  ```go
+  func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
+      // 1. Extract code and state from query params
+      // 2. Validate state against Redis (CSRF check) — delete on read
+      // 3. If state invalid → redirect to signin with error
+      // 4. Exchange code for Google access token
+      // 5. Fetch user info from Google (email, name)
+      // 6. Verify email is present
+      // 7. Try oauthStore.FindUserByProvider("google", googleUserID)
+      // 8. If found → user exists, get onboarded status
+      // 9. If not found → userService.FindOrCreate(newID, email), then oauthStore.LinkAccount
+      // 10. Mint JWT, set cookie, redirect to dashboard/onboarding
+  }
+  ```
+
+  **Same pattern for GitHub** (`GithubRedirect`, `GithubCallback`).
+
+  **Google user info**: GET `https://www.googleapis.com/oauth2/v2/userinfo` with Bearer token.
+  **GitHub user info**: GET `https://api.github.com/user` + GET `https://api.github.com/user/emails` (for primary verified email).
+
+  **OAuth config setup** (in `NewAuthHandler` or `main.go`):
+  ```go
+  googleOAuth := &oauth2.Config{
+      ClientID:     cfg.GoogleClientID,
+      ClientSecret: cfg.GoogleClientSecret,
+      RedirectURL:  cfg.BackendBaseURL() + "/v1/auth/callback/google",
+      Endpoint:     google.Endpoint,
+      Scopes:       []string{"openid", "email", "profile"},
+  }
+  ```
+
+  For GitHub, define the endpoint manually:
+  ```go
+  githubEndpoint := oauth2.Endpoint{
+      AuthURL:  "https://github.com/login/oauth/authorize",
+      TokenURL: "https://github.com/login/oauth/access_token",
+  }
+  ```
+
+- [x]**2D.5** — Create session + signout handlers (in same `auth.go`)
+
+  **`GET /v1/auth/session`** — Return current auth state:
+  ```go
+  func (h *AuthHandler) GetSession(w http.ResponseWriter, r *http.Request) {
+      // 1. Read apply_session cookie
+      // 2. If no cookie → return { "authenticated": false }
+      // 3. Parse + validate JWT
+      // 4. If invalid/expired → clear cookie, return { "authenticated": false }
+      // 5. Return { "authenticated": true, "user": { "id", "email" }, "onboarded": true/false }
+  }
+  ```
+
+  **`POST /v1/auth/signout`** — Sign out:
+  ```go
+  func (h *AuthHandler) SignOut(w http.ResponseWriter, r *http.Request) {
+      // 1. Clear session cookie (set Max-Age=0)
+      // 2. Return 200 { "ok": true }
+  }
+  ```
+
+  **Note:** `GetSession` does NOT go through the auth middleware — it IS the session check. It's a public endpoint that reads the cookie directly.
+
+- [x]**2D.6** — Create JWT validation middleware — `backend/internal/middleware/auth.go`
 
   **Context key and extraction helper:**
   ```go
@@ -1124,117 +1108,84 @@ sequenceDiagram
   }
   ```
 
-  **JWT parsing (HS256 only, with issuer/audience validation):**
-  ```go
-  type jwtClaims struct {
-      jwt.RegisteredClaims
-      Email string `json:"email"`
-  }
-
-  const (
-      expectedIssuer   = "apply-frontend"
-      expectedAudience = "apply-backend"
-  )
-
-  func validateJWT(tokenString, secret string) (*jwtClaims, error) {
-      token, err := jwt.ParseWithClaims(tokenString, &jwtClaims{},
-          func(token *jwt.Token) (interface{}, error) {
-              // CRITICAL: Enforce HS256 specifically, reject all others
-              if token.Method != jwt.SigningMethodHS256 {
-                  return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-              }
-              return []byte(secret), nil
-          },
-          jwt.WithIssuer(expectedIssuer),
-          jwt.WithAudience(expectedAudience),
-      )
-      if err != nil {
-          return nil, err
-      }
-      claims, ok := token.Claims.(*jwtClaims)
-      if !ok || !token.Valid {
-          return nil, fmt.Errorf("invalid token claims")
-      }
-      if claims.Subject == "" {
-          return nil, fmt.Errorf("missing sub claim")
-      }
-      if claims.Email == "" {
-          return nil, fmt.Errorf("missing email claim")
-      }
-      return claims, nil
-  }
-
-  func extractBearerToken(header string) string {
-      const prefix = "Bearer "
-      if len(header) > len(prefix) && header[:len(prefix)] == prefix {
-          return header[len(prefix):]
-      }
-      return ""
-  }
-  ```
-
-  **Validation checks (in order):**
-  1. Signing algorithm is exactly HS256
-  2. Signature is valid (using shared secret)
-  3. Token is not expired (`exp` claim)
-  4. Issuer is `"apply-frontend"` (`iss` claim)
-  5. Audience is `"apply-backend"` (`aud` claim)
-  6. `sub` claim is non-empty (user ID)
-  7. `email` claim is non-empty
-
-  **Interface for user lookup** (middleware depends on, service implements):
-  ```go
-  // UserFinder is the interface the auth middleware needs for JIT provisioning.
-  type UserFinder interface {
-      FindOrCreate(ctx context.Context, id, email string) (*MinimalUser, error)
-  }
-
-  type MinimalUser struct {
-      ID        string
-      Onboarded bool
-  }
-  ```
-
   **Middleware function:**
   ```go
-  func AuthMiddleware(jwtSecret string, userFinder UserFinder) func(http.Handler) http.Handler {
+  func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
       return func(next http.Handler) http.Handler {
           return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-              token := extractBearerToken(r.Header.Get("Authorization"))
-              if token == "" {
-                  respondError(w, 401, "unauthorized", "Missing authentication token")
-                  return
-              }
-
-              claims, err := validateJWT(token, jwtSecret)
+              // 1. Read apply_session cookie
+              cookie, err := r.Cookie(auth.CookieName)
               if err != nil {
-                  respondError(w, 401, "unauthorized", "Invalid or expired token")
+                  writeJSONError(w, 401, "unauthorized", "Missing authentication token")
                   return
               }
 
-              user, err := userFinder.FindOrCreate(r.Context(), claims.Subject, claims.Email)
+              // 2. Parse and validate JWT
+              claims, err := auth.ParseToken(cookie.Value, jwtSecret)
               if err != nil {
-                  slog.Error("failed to resolve user", "error", err, "user_id", claims.Subject)
-                  respondError(w, 500, "internal", "Failed to resolve user")
+                  writeJSONError(w, 401, "unauthorized", "Invalid or expired token")
                   return
               }
 
-              if !user.Onboarded && !isOnboardingRoute(r.Method, r.URL.Path) {
-                  respondError(w, 403, "forbidden", "Complete onboarding first")
-                  return
-              }
-
-              ctx := context.WithValue(r.Context(), userIDKey, user.ID)
+              // 3. Inject user_id into context
+              ctx := context.WithValue(r.Context(), userIDKey, claims.Subject)
               next.ServeHTTP(w, r.WithContext(ctx))
           })
       }
   }
   ```
 
-- [ ] **2D.3** — Define onboarding allowlist
+  **Key difference from old plan:** No JIT user provisioning in middleware. Users are created during the auth flow (magic link verify or OAuth callback) — by the time they hit authenticated endpoints, they already exist in the DB. The middleware only validates the JWT and extracts the user ID.
 
-  Routes that non-onboarded users ARE allowed to access:
+  **Error response helper** (self-contained in middleware package):
+  ```go
+  func writeJSONError(w http.ResponseWriter, status int, code, message string) {
+      w.Header().Set("Content-Type", "application/json")
+      w.WriteHeader(status)
+      _ = json.NewEncoder(w).Encode(map[string]any{
+          "error": map[string]string{"code": code, "message": message},
+      })
+  }
+  ```
 
+- [x]**2D.7** — Create onboarding gate middleware — `backend/internal/middleware/onboarding.go`
+
+  Separate from auth middleware for cleaner composition. Depends on a user lookup.
+
+  ```go
+  // OnboardingChecker is the interface the gate needs to check onboarding status.
+  type OnboardingChecker interface {
+      IsOnboarded(ctx context.Context, userID string) (bool, error)
+  }
+
+  func OnboardingGate(checker OnboardingChecker) func(http.Handler) http.Handler {
+      return func(next http.Handler) http.Handler {
+          return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+              userID, _ := UserIDFromContext(r.Context())
+
+              if isOnboardingRoute(r.Method, r.URL.Path) {
+                  next.ServeHTTP(w, r)
+                  return
+              }
+
+              onboarded, err := checker.IsOnboarded(r.Context(), userID)
+              if err != nil {
+                  writeJSONError(w, 500, "internal", "Failed to check user status")
+                  return
+              }
+
+              if !onboarded {
+                  writeJSONError(w, 403, "forbidden", "Complete onboarding first")
+                  return
+              }
+
+              next.ServeHTTP(w, r)
+          })
+      }
+  }
+  ```
+
+  **Onboarding allowlist:**
   ```go
   var onboardingAllowlist = map[string]map[string]bool{
       "GET": {
@@ -1256,68 +1207,76 @@ sequenceDiagram
       if !ok {
           return false
       }
-      // Exact match first
-      if methods[path] {
-          return true
-      }
-      // Prefix match for parameterized routes (e.g., /v1/resumes/{id}/parse-status)
-      for prefix := range methods {
-          if strings.HasPrefix(path, prefix+"/") {
-              return true
-          }
-      }
-      return false
+      return methods[path]
   }
   ```
 
-  **Why these routes?** Non-onboarded users need to:
-  - Read/update their profile during onboarding (`GET/PUT /v1/users/me`)
-  - Complete onboarding (`POST /v1/users/me/onboarding`)
-  - Get AI profile suggestions (`GET /v1/users/me/onboarding/suggestions`)
-  - Upload/view resumes (`POST/GET /v1/resumes`)
+  **Why exact match only?** Prefix matching would implicitly allow any subpath. Exact matching is safer. If Phase 3+ needs parameterized routes, they must be added explicitly.
 
-- [ ] **2D.4** — Wire everything into the server — `backend/internal/server/server.go`
+- [x]**2D.8** — Wire everything into the server
 
-  This is the **canonical composition point** for route registration. `main.go` constructs dependencies and passes them to the server.
-
-  Update `main.go` dependency construction:
+  Update `backend/cmd/server/main.go` dependency construction:
   ```go
-  // In main() — after Postgres pool, Redis, and config are initialized:
+  // In run() — after Postgres pool, Redis, and config are initialized:
 
   // Email encryption
   encryptor, err := crypto.NewEmailEncryptor(cfg.EmailEncryptionKey)
   // handle error
 
-  // User stack
+  // Stores
   userStore := postgres.NewUserStore(pgPool)
-  userService := service.NewUserService(userStore, encryptor)
-  userHandler := handler.NewUserHandler(userService)
+  tokenStore := postgres.NewTokenStore(pgPool)
+  oauthStore := postgres.NewOAuthStore(pgPool)
 
-  // Pass to server
-  srv := server.New(cfg, pgPool, redisClient, userService, userHandler)
+  // Services
+  userService := service.NewUserService(userStore, encryptor)
+  emailSender := email.NewSender(cfg.ResendAPIKey, "Apply <noreply@yourdomain.com>")
+
+  // Handlers
+  userHandler := handler.NewUserHandler(userService)
+  authHandler := handler.NewAuthHandler(
+      tokenStore, oauthStore, userService, emailSender,
+      cfg.JWTSecret, cfg.FrontendURL, !cfg.IsDevelopment(),
+      redisClient,
+      // OAuth configs (nil if not configured)
+  )
+
+  // Server
+  srv := server.New(cfg, pgPool, redisClient, userService, userHandler, authHandler)
   ```
 
-  Update `server.go` to register routes:
+  Update `backend/internal/server/server.go` to register routes:
   ```go
   func (s *Server) routes() http.Handler {
       r := chi.NewRouter()
 
       // Global middleware (all requests)
-      r.Use(s.recovery)
-      r.Use(s.requestID)
-      r.Use(s.logger)
-      r.Use(s.timeout(30 * time.Second))
-      r.Use(s.bodyLimit(1 << 20))
-      r.Use(s.secHeaders)
-      r.Use(s.cors)
+      r.Use(middleware.Recovery)
+      r.Use(middleware.RequestID)
+      r.Use(middleware.Logger)
+      r.Use(middleware.Timeout(30 * time.Second))
+      r.Use(middleware.BodyLimit(1 << 20))
+      r.Use(middleware.SecHeaders)
+      r.Use(middleware.CORS(s.cfg.FrontendURL))
 
       // Public routes (no auth)
       r.Get("/healthz", s.healthHandler.Healthz)
       r.Get("/readyz", s.healthHandler.Readyz)
 
+      // Auth routes (public — no JWT required)
+      r.Post("/v1/auth/magic-link", s.authHandler.SendMagicLink)
+      r.Get("/v1/auth/callback/magic-link", s.authHandler.VerifyMagicLink)
+      r.Get("/v1/auth/google", s.authHandler.GoogleRedirect)
+      r.Get("/v1/auth/callback/google", s.authHandler.GoogleCallback)
+      r.Get("/v1/auth/github", s.authHandler.GithubRedirect)
+      r.Get("/v1/auth/callback/github", s.authHandler.GithubCallback)
+      r.Get("/v1/auth/session", s.authHandler.GetSession)
+      r.Post("/v1/auth/signout", s.authHandler.SignOut)
+
       // Authenticated routes
       r.Group(func(r chi.Router) {
-          r.Use(middleware.AuthMiddleware(s.cfg.JWTSecret, s.userService))
+          r.Use(middleware.AuthMiddleware(s.cfg.JWTSecret))
+          r.Use(middleware.OnboardingGate(s.userService))
 
           r.Get("/v1/users/me", s.userHandler.GetProfile)
           r.Put("/v1/users/me", s.userHandler.UpdateProfile)
@@ -1328,127 +1287,235 @@ sequenceDiagram
   }
   ```
 
-  **Key point:** Health checks (`/healthz`, `/readyz`) are **outside** the auth group — always accessible without a token.
+  **Key points:**
+  - Health checks (`/healthz`, `/readyz`) are outside the auth group
+  - Auth routes (`/v1/auth/*`) are public — they handle their own auth (cookies, tokens)
+  - All `/v1/users/*` routes go through `AuthMiddleware` → `OnboardingGate`
+  - `OnboardingGate` is separate from `AuthMiddleware` for cleaner composition
 
 ---
 
 ## Sub-Phase 2E: Frontend Auth Integration
 
-**Goal**: Wire NextAuth into the app shell. Protected routes redirect unauthenticated users. API client attaches JWT. New vs returning user routing works.
+**Goal**: Wire auth into the app shell. Build an auth context, protected route middleware, and API client. No NextAuth dependency.
 
 ### Steps
 
-- [ ] **2E.1** — Create client providers wrapper — `frontend/src/components/providers.tsx`
+- [x]**2E.1** — Create auth context + hook — `frontend/src/lib/auth-context.tsx`
 
-  `SessionProvider` is a client component, but Next.js App Router root layout is a server component. We need a `'use client'` wrapper:
+  Replaces NextAuth's `SessionProvider` + `useSession`. Provides auth state to client components.
 
   ```typescript
-  // frontend/src/components/providers.tsx
+  // frontend/src/lib/auth-context.tsx
   'use client';
 
-  import { SessionProvider } from 'next-auth/react';
-  import type { ReactNode } from 'react';
+  import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 
-  export function Providers({ children }: { children: ReactNode }) {
+  interface AuthUser {
+    id: string;
+    email: string;
+  }
+
+  interface AuthState {
+    user: AuthUser | null;
+    isAuthenticated: boolean;
+    isLoading: boolean;
+    onboarded: boolean;
+    refresh: () => Promise<void>;
+  }
+
+  const AuthContext = createContext<AuthState>({
+    user: null,
+    isAuthenticated: false,
+    isLoading: true,
+    onboarded: false,
+    refresh: async () => {},
+  });
+
+  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+
+  export function AuthProvider({ children }: { children: React.ReactNode }) {
+    const [user, setUser] = useState<AuthUser | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [onboarded, setOnboarded] = useState(false);
+
+    const refresh = useCallback(async () => {
+      try {
+        const res = await fetch(`${API_BASE}/v1/auth/session`, {
+          credentials: 'include',
+        });
+        const data = await res.json();
+        if (data.authenticated) {
+          setUser(data.user);
+          setOnboarded(data.onboarded);
+        } else {
+          setUser(null);
+          setOnboarded(false);
+        }
+      } catch {
+        setUser(null);
+        setOnboarded(false);
+      } finally {
+        setIsLoading(false);
+      }
+    }, []);
+
+    useEffect(() => { refresh(); }, [refresh]);
+
     return (
-      <SessionProvider>
+      <AuthContext.Provider value={{
+        user,
+        isAuthenticated: !!user,
+        isLoading,
+        onboarded,
+        refresh,
+      }}>
         {children}
-      </SessionProvider>
+      </AuthContext.Provider>
     );
+  }
+
+  export function useAuth() {
+    return useContext(AuthContext);
   }
   ```
 
-  Update root layout to use it:
+  **Key design points:**
+  - `refresh()` calls `GET /v1/auth/session` (Go backend reads cookie, returns auth state)
+  - Called once on mount — no polling
+  - `refresh()` is exposed so components can re-fetch after onboarding completion
+  - No JWT handling — the cookie is sent automatically via `credentials: 'include'`
+
+  **Auth action helpers** — `frontend/src/lib/auth-actions.ts`:
+  ```typescript
+  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+
+  export async function sendMagicLink(email: string): Promise<{ ok: boolean; error?: string }> {
+    const res = await fetch(`${API_BASE}/v1/auth/magic-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return { ok: false, error: body?.error?.message || 'Failed to send email' };
+    }
+    return { ok: true };
+  }
+
+  export function signInWithGoogle() {
+    window.location.href = `${API_BASE}/v1/auth/google`;
+  }
+
+  export function signInWithGitHub() {
+    window.location.href = `${API_BASE}/v1/auth/github`;
+  }
+
+  export async function signOut(): Promise<void> {
+    await fetch(`${API_BASE}/v1/auth/signout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    window.location.href = '/';
+  }
+  ```
+
+  **How much simpler this is vs NextAuth:** No `signIn('resend', {...})`, no `signIn('google', {...})`, no provider configuration, no session token management. Just fetch calls and redirects.
+
+- [x]**2E.2** — Update root layout — `frontend/src/app/layout.tsx`
+
+  Wrap with `AuthProvider`:
   ```typescript
   // frontend/src/app/layout.tsx (modify existing file)
-  import { Providers } from '@/components/providers';
+  import { AuthProvider } from '@/lib/auth-context';
 
   export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
       <html lang="en">
         <body>
-          <Providers>
+          <AuthProvider>
             {children}
-          </Providers>
+          </AuthProvider>
         </body>
       </html>
     );
   }
   ```
 
-  **Why a separate wrapper?** The root layout must be a server component (Next.js requirement for metadata, streaming). `SessionProvider` needs `'use client'`. Extracting the client wrapper is the standard App Router pattern.
+- [x]**2E.3** — Create Next.js middleware — `frontend/src/middleware.ts`
 
-- [ ] **2E.2** — Create Next.js auth middleware — `frontend/src/middleware.ts`
+  Runs on the Edge Runtime before every page request. Handles route protection and onboarding-aware redirects.
 
-  Runs on the Edge Runtime before every request. Handles route protection and onboarding-aware redirects.
-
-  **Important:** This middleware imports from `auth.config.ts` (edge-safe), NOT from `auth.ts` (full config with adapter/providers). This avoids Edge Runtime bundling issues.
+  **Important:** This middleware reads the JWT cookie and decodes the payload (base64) without validation. This is NOT a security measure — it's purely for UX redirects. Go validates the JWT on actual API calls.
 
   ```typescript
   // frontend/src/middleware.ts
-  import NextAuth from 'next-auth';
-  import { authConfig } from '@/lib/auth.config';
   import { NextResponse } from 'next/server';
+  import type { NextRequest } from 'next/server';
 
-  const { auth } = NextAuth(authConfig);
-
+  const COOKIE_NAME = 'apply_session';
   const publicRoutes = new Set(['/', '/auth/signin', '/auth/verify']);
 
-  export default auth((req) => {
-    const { nextUrl, auth: session } = req;
-    const isAuthenticated = !!session?.user;
-    const path = nextUrl.pathname;
+  function decodeJwtPayload(token: string): Record<string, unknown> | null {
+    try {
+      const [, payload] = token.split('.');
+      return JSON.parse(atob(payload));
+    } catch {
+      return null;
+    }
+  }
+
+  export function middleware(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    const token = request.cookies.get(COOKIE_NAME)?.value;
+    const claims = token ? decodeJwtPayload(token) : null;
+    const isAuthenticated = !!claims?.sub;
+    const onboarded = claims?.onboarded === true;
 
     // Unauthenticated user trying to access protected route → sign in
-    if (!isAuthenticated && !publicRoutes.has(path)) {
-      const signInUrl = new URL('/auth/signin', nextUrl);
-      signInUrl.searchParams.set('callbackUrl', path);
+    if (!isAuthenticated && !publicRoutes.has(pathname)) {
+      const signInUrl = new URL('/auth/signin', request.url);
+      signInUrl.searchParams.set('callbackUrl', pathname);
       return NextResponse.redirect(signInUrl);
     }
 
-    // Authenticated user on public auth pages → redirect based on onboarding status
-    if (isAuthenticated && publicRoutes.has(path)) {
-      const onboarded = (session as any).onboarded ?? false;
+    // Authenticated user on public auth pages → redirect based on onboarding
+    if (isAuthenticated && publicRoutes.has(pathname)) {
       if (onboarded) {
-        return NextResponse.redirect(new URL('/dashboard', nextUrl));
+        return NextResponse.redirect(new URL('/dashboard', request.url));
       } else {
-        return NextResponse.redirect(new URL('/onboarding', nextUrl));
+        return NextResponse.redirect(new URL('/onboarding', request.url));
       }
     }
 
-    // Authenticated but not onboarded user trying to access dashboard → onboarding
-    if (isAuthenticated && path.startsWith('/dashboard')) {
-      const onboarded = (session as any).onboarded ?? false;
-      if (!onboarded) {
-        return NextResponse.redirect(new URL('/onboarding', nextUrl));
-      }
+    // Authenticated but not onboarded → redirect to onboarding
+    if (isAuthenticated && pathname.startsWith('/dashboard') && !onboarded) {
+      return NextResponse.redirect(new URL('/onboarding', request.url));
     }
 
     return NextResponse.next();
-  });
+  }
 
   export const config = {
     matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
   };
   ```
 
+  **Security note:** What if someone forges a JWT with `onboarded: true` to skip the redirect? They'd see the dashboard page, but every API call fails (Go validates the real JWT signature). Worst case: a broken page, not a security bypass.
+
   **Onboarding redirect strategy — three layers:**
 
   | Layer | Where | How | When |
   |-------|-------|-----|------|
-  | 1. Frontend middleware | `middleware.ts` | Reads `session.onboarded` (set in JWT callback at sign-in) | Before page renders — no flash |
-  | 2. Go backend | Auth middleware | Returns 403 for non-allowlisted routes when `onboarded = false` | Authoritative server-side gate |
-  | 3. Frontend API client | `api.ts` | On 403 from backend, redirects to `/onboarding` | Fallback for stale session |
+  | 1. Frontend middleware | `middleware.ts` | Decodes JWT payload, reads `onboarded` | Before page renders — no flash |
+  | 2. Go backend | Onboarding gate middleware | Checks DB `onboarded` flag, returns 403 | Authoritative server-side gate |
+  | 3. Frontend API client | `api.ts` | On 403, redirects to `/onboarding` | Fallback for stale JWT |
 
-  **AUTH-02 (new → onboarding):** Layer 1 redirects at middleware level. Layer 2 blocks at API level. Layer 3 handles edge cases.
-  **AUTH-03 (returning → dashboard):** Layer 1 redirects at middleware level. Dashboard loads normally.
-
-- [ ] **2E.3** — Create API client with JWT injection — `frontend/src/lib/api.ts`
+- [x]**2E.4** — Create API client — `frontend/src/lib/api.ts`
 
   ```typescript
   // frontend/src/lib/api.ts
-  import { getSession } from 'next-auth/react';
-
   const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
   export class ApiError extends Error {
@@ -1463,21 +1530,13 @@ sequenceDiagram
   }
 
   async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const session = await getSession();
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...((options.headers as Record<string, string>) || {}),
-    };
-
-    // Attach backend access token from session
-    if (session?.accessToken) {
-      headers['Authorization'] = `Bearer ${session.accessToken}`;
-    }
-
     const response = await fetch(`${API_BASE}${path}`, {
       ...options,
-      headers,
+      credentials: 'include',  // Browser sends cookie automatically
+      headers: {
+        'Content-Type': 'application/json',
+        ...((options.headers as Record<string, string>) || {}),
+      },
     });
 
     if (!response.ok) {
@@ -1488,14 +1547,14 @@ sequenceDiagram
         body?.error?.message || response.statusText,
       );
 
-      // Handle onboarding gate: redirect to /onboarding on 403
+      // Handle onboarding gate: redirect on 403
       if (response.status === 403 && body?.error?.code === 'forbidden') {
         if (typeof window !== 'undefined') {
           window.location.href = '/onboarding';
         }
       }
 
-      // Handle auth expiry: redirect to sign-in on 401
+      // Handle auth expiry: redirect on 401
       if (response.status === 401) {
         if (typeof window !== 'undefined') {
           window.location.href = '/auth/signin';
@@ -1518,32 +1577,27 @@ sequenceDiagram
   };
   ```
 
-  **Key decisions:**
-  - `session.accessToken` is the HS256 JWT minted in the NextAuth JWT callback (step 2A.3). This is the token Go can validate.
-  - **403 handling**: When the Go backend returns 403 (onboarding gate), the API client redirects to `/onboarding`. This implements AUTH-02 (first-time users → onboarding).
-  - **401 handling**: When the token expires, redirect to sign-in.
-  - Methods are typed but minimal for Phase 2. More methods added in later phases.
+  **Key simplification vs old plan:** No manual `Authorization: Bearer` header injection. Just `credentials: 'include'` — the browser sends the cookie automatically. Zero token management in frontend code.
 
-- [ ] **2E.4** — Create placeholder dashboard page — `frontend/src/app/dashboard/page.tsx`
-
-  Minimal authenticated page proving the auth flow works:
+- [x]**2E.5** — Create placeholder dashboard page — `frontend/src/app/dashboard/page.tsx`
 
   ```typescript
   'use client';
 
-  import { useSession, signOut } from 'next-auth/react';
+  import { useAuth } from '@/lib/auth-context';
+  import { signOut } from '@/lib/auth-actions';
 
   export default function DashboardPage() {
-    const { data: session } = useSession();
+    const { user } = useAuth();
 
     return (
       <div className="p-8">
         <h1 className="text-2xl font-bold">Dashboard</h1>
         <p className="mt-2 text-muted-foreground">
-          Signed in as {session?.user?.email}
+          Signed in as {user?.email}
         </p>
         <button
-          onClick={() => signOut({ callbackUrl: '/' })}
+          onClick={() => signOut()}
           className="mt-4 rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600"
         >
           Sign Out
@@ -1555,15 +1609,15 @@ sequenceDiagram
 
   **Placeholder** — replaced in Phase 6 with the real dashboard (S10).
 
-- [ ] **2E.5** — Create placeholder onboarding page — `frontend/src/app/onboarding/page.tsx`
+- [x]**2E.6** — Create placeholder onboarding page — `frontend/src/app/onboarding/page.tsx`
 
   ```typescript
   'use client';
 
-  import { useSession } from 'next-auth/react';
+  import { useAuth } from '@/lib/auth-context';
 
   export default function OnboardingPage() {
-    const { data: session } = useSession();
+    const { user } = useAuth();
 
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -1573,7 +1627,7 @@ sequenceDiagram
             Onboarding flow coming in Phase 3.
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Signed in as {session?.user?.email}
+            Signed in as {user?.email}
           </p>
         </div>
       </div>
@@ -1581,9 +1635,53 @@ sequenceDiagram
   }
   ```
 
-  **Purpose:** When new users complete auth, they need somewhere to land. Phase 3 replaces this with the full multi-step onboarding wizard.
+  **Important for Phase 3:** After completing onboarding (`POST /v1/users/me/onboarding`), the frontend must call `refresh()` from the `useAuth()` hook to re-fetch session state. The Go backend will return the updated `onboarded: true` from the session endpoint. The JWT cookie also needs to be re-minted — the `CompleteOnboarding` handler should set a fresh cookie with `onboarded: true`.
 
-  **Important for Phase 3:** After completing onboarding (`POST /v1/users/me/onboarding`), the frontend must call `update()` from NextAuth's `useSession()` hook to refresh the JWT's `onboarded` claim. This triggers the `jwt` callback with `trigger === 'update'`, which re-fetches onboarding status from the backend. Without this, the middleware will keep redirecting to `/onboarding` until the JWT naturally expires/refreshes.
+- [x]**2E.7** — Update env files
+
+  **`frontend/.env.example`:**
+  ```env
+  NEXT_PUBLIC_API_URL=http://localhost:8080
+
+  # OAuth buttons (set to "true" to show)
+  NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=
+  NEXT_PUBLIC_AUTH_GITHUB_ENABLED=
+  ```
+
+  **Root `.env.example`** — update:
+  ```env
+  # === Backend ===
+  # ... (existing server, db, redis, r2 vars) ...
+
+  # Auth
+  JWT_SECRET=dev-jwt-secret-change-in-production
+  RESEND_API_KEY=re_dev_xxxx
+  EMAIL_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000
+
+  # OAuth — Google (optional for local dev)
+  GOOGLE_CLIENT_ID=
+  GOOGLE_CLIENT_SECRET=
+
+  # OAuth — GitHub (optional for local dev)
+  GITHUB_CLIENT_ID=
+  GITHUB_CLIENT_SECRET=
+
+  # === Frontend ===
+  NEXT_PUBLIC_API_URL=http://localhost:8080
+  NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=
+  NEXT_PUBLIC_AUTH_GITHUB_ENABLED=
+  ```
+
+  **Remove** from root `.env.example`:
+  ```env
+  # DELETE: NEXTAUTH_URL=http://localhost:3000
+  # DELETE: NEXTAUTH_SECRET=dev-nextauth-secret-change-in-production
+  ```
+
+  **Update `backend/.env`:**
+  - Remove `NEXTAUTH_URL`
+  - Add `RESEND_API_KEY=re_dev_xxxx`
+  - Add `EMAIL_ENCRYPTION_KEY=` (64-char hex — generate with `openssl rand -hex 32`)
 
 ---
 
@@ -1593,7 +1691,7 @@ sequenceDiagram
 
 ### Steps
 
-- [ ] **2F.1** — Create `backend/internal/store/postgres/audit_store.go` (AuditStore)
+- [x]**2F.1** — Create `backend/internal/store/postgres/audit_store.go` (AuditStore)
 
   ```go
   type AuditStore interface {
@@ -1618,35 +1716,40 @@ sequenceDiagram
 
   The `audit_log` table already exists from Phase 1 migration. No new migration needed.
 
-- [ ] **2F.2** — Add audit logging to auth middleware (denied requests only)
+- [x]**2F.2** — Add audit logging to auth handlers
 
-  The auth middleware logs **denial events only** — not every successful request:
-  - **Auth denied** (invalid/expired token): `action: "auth.request_denied"`, `metadata: { "reason": "invalid_token" | "expired" | "missing" }`
-  - **Onboarding gate block**: `action: "auth.onboarding_gate_denied"`, `metadata: { "blocked_path": "..." }`
+  Auth handlers log **auth events** — not middleware:
+  - **Successful login** (magic link or OAuth): `action: "auth.login"`, `metadata: { "provider": "magic_link" | "google" | "github" }`
+  - **Failed magic link** (invalid/expired token): `action: "auth.login_failed"`, `metadata: { "reason": "invalid_token" | "expired" }`
+  - **Signout**: `action: "auth.signout"`
 
-  **Do NOT log "auth.login" here** — middleware fires on every API request, not on actual login events. Login events are captured in step 2F.3.
+  These fire inside the auth handlers (`VerifyMagicLink`, `GoogleCallback`, `GithubCallback`, `SignOut`) — the natural place since that's where auth events happen.
 
   **Note:** Audit logging should be **fire-and-forget** — don't fail the request if audit insert fails. Log the failure with slog and continue.
 
-- [ ] **2F.3** — Add audit logging to user handlers
+- [x]**2F.3** — Add audit logging to user handlers
 
   Log events in user handlers:
   - **Onboarding complete**: `action: "user.onboarding_complete"` in `CompleteOnboarding` handler
   - **Profile update**: `action: "user.profile_update"` in `UpdateProfile` handler
 
-  These fire after successful operations — no separate endpoint needed, handlers already have user context and store access.
+  These fire after successful operations.
 
-  > **Deferred to Phase 10 (Observability):** Login/logout audit events from NextAuth callbacks. These require either an authenticated internal endpoint or a shared-secret-protected route — too much infrastructure for Phase 2. The middleware denial logs and handler event logs provide sufficient security observability for now.
+- [x]**2F.4** — Add audit logging to auth middleware (denied requests only)
+
+  The auth middleware logs **denial events only**:
+  - **Auth denied** (invalid/expired token): `action: "auth.request_denied"`, `metadata: { "reason": "invalid_token" | "expired" | "missing" }`
+  - **Onboarding gate block**: `action: "auth.onboarding_gate_denied"`, `metadata: { "blocked_path": "..." }`
 
 ---
 
 ## Sub-Phase 2G: Testing & Verification
 
-**Goal**: Comprehensive tests for the auth flow — backend middleware, user store, user service, email encryption, and frontend auth pages.
+**Goal**: Comprehensive tests for the auth flow — backend middleware, auth handlers, user store, user service, email encryption, and frontend auth pages.
 
 ### Steps
 
-- [ ] **2G.1** — Write email encryption unit tests — `backend/internal/crypto/email_test.go`
+- [x]**2G.1** — Write email encryption unit tests — `backend/internal/crypto/email_test.go`
 
   Test cases:
   | Test | Description |
@@ -1659,30 +1762,60 @@ sequenceDiagram
   | Tampered ciphertext | Modified ciphertext → decrypt fails |
   | Email normalization | `User@Example.COM` normalizes to `user@example.com` |
 
-- [ ] **2G.2** — Write auth middleware unit tests — `backend/internal/middleware/auth_test.go`
+- [x]**2G.2** — Write JWT + cookie unit tests — `backend/internal/auth/token_test.go`
+
+  Test cases:
+  | Test | Description |
+  |------|-------------|
+  | MintToken roundtrip | Mint → Parse → claims match |
+  | Expired token | Token with past expiry → parse fails |
+  | Tampered token | Modified payload → parse fails |
+  | Wrong secret | Parse with different secret → fails |
+  | Empty claims | Missing sub or email → parse fails |
+  | SetSessionCookie | Verify cookie attributes (HttpOnly, SameSite, etc.) |
+  | ClearSessionCookie | Verify Max-Age=0 |
+
+- [x]**2G.3** — Write auth middleware unit tests — `backend/internal/middleware/auth_test.go`
 
   Test cases:
   | Test | Input | Expected |
   |------|-------|----------|
-  | Missing token | No `Authorization` header | 401 `unauthorized` |
-  | Malformed token | `Authorization: Bearer invalid` | 401 `unauthorized` |
-  | Wrong signing method | JWT signed with RS256 | 401 `unauthorized` |
-  | Wrong signing key | JWT signed with different secret | 401 `unauthorized` |
+  | Missing cookie | No `apply_session` cookie | 401 `unauthorized` |
+  | Invalid cookie | `apply_session=invalid` | 401 `unauthorized` |
   | Expired token | Valid JWT but `exp` in past | 401 `unauthorized` |
-  | Missing sub claim | Valid JWT but no `sub` | 401 `unauthorized` |
-  | Valid token, new user | Valid JWT, user not in DB | 200, user JIT-created |
-  | Valid token, existing user | Valid JWT, user in DB | 200, user from DB |
-  | Non-onboarded, allowed route | `GET /v1/users/me` | 200 (passes through) |
-  | Non-onboarded, blocked route | `GET /v1/jobs` | 403 `forbidden` |
-  | Onboarded, any route | `GET /v1/jobs` | 200 (passes through) |
+  | Valid token | Valid JWT in cookie | 200, user_id in context |
+  | Onboarding gate: allowed route | Non-onboarded + `GET /v1/users/me` | 200 (passes through) |
+  | Onboarding gate: blocked route | Non-onboarded + `GET /v1/jobs` | 403 `forbidden` |
+  | Onboarding gate: onboarded | Onboarded + `GET /v1/jobs` | 200 (passes through) |
 
   **Implementation:**
   - Create test JWTs using `golang-jwt/jwt/v5` with a known test secret
-  - Mock `UserFinder` interface (simple in-memory map)
+  - Mock `OnboardingChecker` interface (simple in-memory map)
   - Use `httptest.NewRecorder` + `httptest.NewRequest`
+  - Set cookie on test request with `req.AddCookie()`
   - No database needed
 
-- [ ] **2G.3** — Write user store integration tests — `backend/internal/store/postgres/user_store_test.go`
+- [x]**2G.4** — Write auth handler unit tests — `backend/internal/handler/auth_test.go`
+
+  Test cases:
+  | Test | Description |
+  |------|-------------|
+  | SendMagicLink: valid email | Returns 200, token stored, email sent |
+  | SendMagicLink: invalid email | Returns 400 validation error |
+  | SendMagicLink: invalidates old | Old tokens deleted for same email |
+  | VerifyMagicLink: valid token | Cookie set, redirect to frontend |
+  | VerifyMagicLink: expired token | Redirect to signin with error |
+  | VerifyMagicLink: invalid token | Redirect to signin with error |
+  | VerifyMagicLink: new user | User JIT-created, redirect to /onboarding |
+  | VerifyMagicLink: returning user | Existing user, redirect to /dashboard |
+  | GetSession: valid cookie | Returns authenticated: true with user data |
+  | GetSession: no cookie | Returns authenticated: false |
+  | GetSession: expired cookie | Returns authenticated: false, clears cookie |
+  | SignOut | Cookie cleared, returns 200 |
+
+  **Implementation:** Mock stores and services. Use `httptest.NewRecorder`. Verify Set-Cookie headers and redirect URLs.
+
+- [x]**2G.5** — Write user store integration tests — `backend/internal/store/postgres/user_store_test.go`
 
   Test cases:
   | Test | Description |
@@ -1701,11 +1834,29 @@ sequenceDiagram
 
   **Implementation:**
   - `testcontainers-go` for ephemeral Postgres (same pattern as Phase 1's `postgres_test.go`)
-  - Run migrations (including `002_nextauth_adapter`) before tests
+  - Run migrations (updated 001) before tests
   - Fresh user per test (unique ID)
   - Guard with `testing.Short()`
 
-- [ ] **2G.4** — Write user service unit tests — `backend/internal/service/user_service_test.go`
+- [x]**2G.6** — Write token store + OAuth store integration tests
+
+  Token store tests:
+  | Test | Description |
+  |------|-------------|
+  | Create + FindAndDelete | Roundtrip: create token, consume it |
+  | FindAndDelete expired | Expired token → not found |
+  | FindAndDelete non-existent | Unknown token → not found |
+  | FindAndDelete idempotent | Second call → not found (consumed) |
+  | DeleteByEmail | Old tokens deleted when email resends |
+
+  OAuth store tests:
+  | Test | Description |
+  |------|-------------|
+  | LinkAccount + FindUserByProvider | Link, then find by provider |
+  | FindUserByProvider not found | Unknown provider → not found |
+  | LinkAccount idempotent | Double-link → no error (ON CONFLICT) |
+
+- [x]**2G.7** — Write user service unit tests — `backend/internal/service/user_service_test.go`
 
   Test cases:
   | Test | Description |
@@ -1720,27 +1871,16 @@ sequenceDiagram
 
   **Implementation:** Mock `UserStore` interface, real `EmailEncryptor` with test key.
 
-- [ ] **2G.5** — Write user handler unit tests — `backend/internal/handler/user_test.go`
-
-  Test cases:
-  | Test | Description |
-  |------|-------------|
-  | GetProfile 200 | Valid user context → returns profile JSON |
-  | UpdateProfile 200 | Valid body → returns updated profile JSON |
-  | UpdateProfile 400 | Invalid body → validation error |
-  | CompleteOnboarding 200 | Valid request → success message |
-
-  **Implementation:** Inject `user_id` into context, mock `UserService`, verify HTTP response.
-
-- [ ] **2G.6** — Write frontend auth component tests
+- [x]**2G.8** — Write frontend auth component tests
 
   **Sign-in page tests:**
   | Test | Description |
   |------|-------------|
   | Renders form | Email input, submit button, OAuth buttons visible |
   | Email validation | Invalid email → error message |
-  | Submit calls signIn | Valid email → NextAuth `signIn('resend')` called |
+  | Submit calls API | Valid email → fetch to `/v1/auth/magic-link` |
   | Loading state | Submit button disabled + spinner during submission |
+  | OAuth buttons | Conditional rendering based on env vars |
 
   **Verify page tests:**
   | Test | Description |
@@ -1749,39 +1889,46 @@ sequenceDiagram
   | Resend cooldown | Button disabled for 60 seconds after click |
   | Back link | "Use Different Email" links to `/auth/signin` |
 
+  **Auth context tests:**
+  | Test | Description |
+  |------|-------------|
+  | Loads session on mount | Fetches `/v1/auth/session`, sets user |
+  | Handles unauthenticated | Returns null user when no session |
+  | Refresh updates state | Calling `refresh()` re-fetches session |
+
   **Implementation:**
   - Vitest + React Testing Library (already set up in Phase 1)
-  - Mock `next-auth/react` hooks (`signIn`, `useSession`)
+  - Mock `fetch` for API calls
   - Mock `next/navigation` (`useRouter`, `useSearchParams`)
 
-- [ ] **2G.7** — End-to-end verification (manual)
+- [ ] **2G.9** — End-to-end verification (manual) *(requires live Resend + OAuth credentials — not run in CI)*
 
   1. **Magic link flow:**
      - `make dev` → visit `http://localhost:3000`
      - Landing page → "Get Started" → Sign-in page
      - Enter email → "Send Magic Link" → Verify page shows email
      - Check Resend dashboard for magic link URL
-     - Click magic link → authenticated → redirected to dashboard (or onboarding for new user)
-     - `GET /v1/users/me` returns profile
+     - Click magic link → browser hits Go callback → cookie set → redirected to onboarding (new user)
+     - `GET /v1/auth/session` returns `{ authenticated: true, onboarded: false }`
 
   2. **OAuth flow** (requires Google/GitHub app credentials):
      - Sign-in page → "Continue with Google" → complete OAuth
-     - → Authenticated, redirected correctly
+     - → Cookie set, redirected correctly
 
   3. **Backend auth middleware:**
-     - No token: `curl http://localhost:8080/v1/users/me` → 401
-     - Valid token: `curl -H "Authorization: Bearer <jwt>" http://localhost:8080/v1/users/me` → 200
+     - No cookie: `curl http://localhost:8080/v1/users/me` → 401
+     - Valid cookie: `curl --cookie "apply_session=<jwt>" http://localhost:8080/v1/users/me` → 200
      - Non-onboarded + blocked route: → 403
 
   4. **Sign out:**
-     - Click "Sign Out" → landing page
+     - Click "Sign Out" → cookie cleared → landing page
      - Cannot access `/dashboard` without re-authenticating
 
   5. **Redirect logic:**
      - Authenticated → `/` → redirected to `/dashboard`
      - Authenticated → `/auth/signin` → redirected to `/dashboard`
      - Unauthenticated → `/dashboard` → redirected to `/auth/signin`
-     - New user (not onboarded) → API call to non-allowlisted route → 403 → redirected to `/onboarding`
+     - New user (not onboarded) → dashboard attempt → redirected to `/onboarding`
 
 ---
 
@@ -1789,13 +1936,13 @@ sequenceDiagram
 
 | ID | Rule | Implemented in | Verified by |
 |----|------|---------------|-------------|
-| AUTH-01 | Magic link expires after 10 minutes | 2A.3: Resend provider `maxAge: 10 * 60` | 2G.7: Manual test |
-| AUTH-02 | First-time users redirected to onboarding | 2D.2: Onboarding gate (403) + 2E.3: API client redirect | 2G.7: New user flow |
-| AUTH-03 | Returning users redirected to dashboard | 2E.2: Middleware redirects authenticated users to `/dashboard` | 2G.7: Returning user flow |
-| AUTH-04 | Non-onboarded users restricted to onboarding endpoints | 2D.2 + 2D.3: Auth middleware onboarding gate | 2G.2: Unit tests |
+| AUTH-01 | Magic link expires after 10 minutes | 2D.3: Token store `expires_at` (10 min from creation) | 2G.4 + 2G.9: handler tests + manual test |
+| AUTH-02 | First-time users redirected to onboarding | 2D.3: Magic link callback redirects based on `onboarded` flag | 2G.9: New user flow |
+| AUTH-03 | Returning users redirected to dashboard | 2D.3: Magic link callback redirects based on `onboarded` flag | 2G.9: Returning user flow |
+| AUTH-04 | Non-onboarded users restricted to onboarding endpoints | 2D.7: Onboarding gate middleware (exact match only) | 2G.3: Middleware tests |
 | AUTH-05 | No password storage | Architecture: Only magic link + OAuth. No password field in schema. | Code review |
-| AUTH-06 | Session managed by NextAuth.js v5 | 2A.3: NextAuth configuration | 2G.7: Manual test |
-| AUTH-07 | OAuth providers: Google, GitHub | 2A.3: Provider setup | 2G.7: OAuth flow test |
+| AUTH-06 | Session managed by Go JWT in HttpOnly cookie | 2A.5 + 2D.6: Token helpers + auth middleware | 2G.2 + 2G.3: Unit tests |
+| AUTH-07 | OAuth providers: Google, GitHub | 2D.4: OAuth handlers | 2G.9: OAuth flow test |
 
 ---
 
@@ -1805,34 +1952,39 @@ sequenceDiagram
 
 | File | Purpose |
 |------|---------|
+| `backend/internal/auth/token.go` | JWT minting/parsing + cookie helpers |
+| `backend/internal/auth/token_test.go` | JWT + cookie unit tests |
 | `backend/internal/crypto/email.go` | AES-256-GCM email encryption + HMAC-SHA256 hashing |
 | `backend/internal/crypto/email_test.go` | Email encryption unit tests |
 | `backend/internal/domain/user.go` | User domain model |
-| `backend/internal/middleware/auth.go` | JWT validation, JIT provisioning, onboarding gate |
-| `backend/internal/middleware/auth_test.go` | Auth middleware unit tests |
-| `backend/internal/store/postgres/user_store.go` | User Postgres store (CRUD, FindOrCreate) |
-| `backend/internal/store/postgres/user_store_test.go` | User store integration tests |
-| `backend/internal/store/postgres/audit_store.go` | Audit log Postgres store |
-| `backend/internal/store/postgres/migrations/002_nextauth_adapter.up.sql` | NextAuth adapter tables |
-| `backend/internal/store/postgres/migrations/002_nextauth_adapter.down.sql` | Rollback NextAuth tables |
-| `backend/internal/service/user_service.go` | User business logic + email encryption |
-| `backend/internal/service/user_service_test.go` | User service unit tests |
-| `backend/internal/handler/user.go` | User HTTP handlers (profile, onboarding) |
+| `backend/internal/email/resend.go` | Resend email client for magic links |
+| `backend/internal/handler/auth.go` | Auth handlers (magic link, OAuth, session, signout) |
+| `backend/internal/handler/auth_test.go` | Auth handler unit tests |
+| `backend/internal/handler/user.go` | User handlers (profile, onboarding) |
 | `backend/internal/handler/user_test.go` | User handler unit tests |
 | `backend/internal/handler/response.go` | Shared JSON response helpers |
+| `backend/internal/middleware/auth.go` | JWT validation middleware (reads cookie) |
+| `backend/internal/middleware/onboarding.go` | Onboarding gate middleware |
+| `backend/internal/middleware/auth_test.go` | Auth + onboarding middleware tests |
+| `backend/internal/service/user_service.go` | User business logic + email encryption |
+| `backend/internal/service/user_service_test.go` | User service unit tests |
+| `backend/internal/store/postgres/user_store.go` | User Postgres store (CRUD, FindOrCreate) |
+| `backend/internal/store/postgres/user_store_test.go` | User store integration tests |
+| `backend/internal/store/postgres/token_store.go` | Verification token store |
+| `backend/internal/store/postgres/token_store_test.go` | Token store integration tests |
+| `backend/internal/store/postgres/oauth_store.go` | OAuth account link store |
+| `backend/internal/store/postgres/oauth_store_test.go` | OAuth store integration tests |
+| `backend/internal/store/postgres/audit_store.go` | Audit log Postgres store |
 
 ### New Frontend Files
 
 | File | Purpose |
 |------|---------|
-| `frontend/src/lib/auth.config.ts` | Edge-safe NextAuth config (callbacks, session, pages) |
-| `frontend/src/lib/auth.ts` | Full NextAuth config (adapter, providers) |
-| `frontend/src/lib/auth-adapter.ts` | Custom NextAuth Postgres adapter (maps to nextauth_* tables) |
-| `frontend/src/lib/api.ts` | Typed API client with JWT injection + error handling |
-| `frontend/src/types/auth.ts` | NextAuth type extensions |
-| `frontend/src/middleware.ts` | Next.js route protection middleware |
-| `frontend/src/components/providers.tsx` | `'use client'` wrapper for SessionProvider |
-| `frontend/src/app/api/auth/[...nextauth]/route.ts` | NextAuth API route handler |
+| `frontend/src/lib/auth-context.tsx` | Auth state context + `useAuth()` hook |
+| `frontend/src/lib/auth-actions.ts` | Auth action helpers (signIn, signOut, OAuth redirects) |
+| `frontend/src/lib/api.ts` | Typed API client with `credentials: 'include'` |
+| `frontend/src/middleware.ts` | Next.js route protection middleware (reads cookie) |
+| `frontend/src/app/api/auth/[...nextauth]/route.ts` | **NOT CREATED** (no NextAuth) |
 | `frontend/src/app/auth/layout.tsx` | Shared layout for auth pages |
 | `frontend/src/app/auth/signin/page.tsx` | Sign-in page (S02) |
 | `frontend/src/app/auth/verify/page.tsx` | Verify email page (S03) |
@@ -1845,13 +1997,30 @@ sequenceDiagram
 
 | File | Changes |
 |------|---------|
-| `backend/cmd/server/main.go` | Wire encryptor → user store → service → handler, add auth middleware |
-| `backend/internal/server/server.go` | Register authenticated route group |
-| `backend/internal/store/postgres/migrations/001_initial.up.sql` | Add `email_hash` column (if modifying Phase 1) |
+| `backend/internal/store/postgres/migrations/001_initial.up.sql` | Add `email_hash` to users, add `verification_tokens` + `oauth_accounts` tables |
+| `backend/internal/store/postgres/migrations/001_initial.down.sql` | Add drops for new tables |
+| `backend/internal/config/config.go` | Remove `NextAuthURL`, add OAuth vars, require `ResendAPIKey` + `EmailEncryptionKey` |
+| `backend/internal/errs/errors.go` | Add `ErrUnauthorized` |
+| `backend/cmd/server/main.go` | Wire encryptor → stores → services → handlers |
+| `backend/internal/server/server.go` | Register auth routes (public) + authenticated route group |
+| `backend/.env` | Remove `NEXTAUTH_URL`, add `RESEND_API_KEY`, `EMAIL_ENCRYPTION_KEY`, OAuth vars |
 | `frontend/src/app/page.tsx` | Replace Phase 1 placeholder with Landing Page (S01) |
-| `frontend/src/app/layout.tsx` | Wrap with `Providers` component |
-| `frontend/.env.example` | Add auth environment variables |
-| `.env.example` | Add auth environment variables |
+| `frontend/src/app/layout.tsx` | Wrap with `AuthProvider` |
+| `frontend/.env.example` | Remove NextAuth vars, add `NEXT_PUBLIC_AUTH_*_ENABLED` |
+| `.env.example` | Remove NextAuth vars, add auth vars |
+
+### Deleted/Not Created (vs old plan)
+
+| File (from old plan) | Reason |
+|------|--------|
+| ~~`frontend/src/lib/auth.config.ts`~~ | No NextAuth — no edge-safe config split needed |
+| ~~`frontend/src/lib/auth.ts`~~ | No NextAuth — Go handles auth |
+| ~~`frontend/src/lib/auth-adapter.ts`~~ | No NextAuth — no adapter needed |
+| ~~`frontend/src/types/auth.ts`~~ | No NextAuth — no type extensions needed |
+| ~~`frontend/src/components/providers.tsx`~~ | No SessionProvider — our AuthProvider lives in `auth-context.tsx` |
+| ~~`frontend/src/app/api/auth/[...nextauth]/route.ts`~~ | No NextAuth API route |
+| ~~`migrations/002_nextauth_adapter.up.sql`~~ | No nextauth_* tables — auth tables added directly to `001_initial.up.sql` |
+| ~~`migrations/003_users_email_hash.up.sql`~~ | email_hash added directly to `001_initial.up.sql` |
 
 ---
 
@@ -1859,19 +2028,19 @@ sequenceDiagram
 
 Phase 2 is complete when ALL of the following are true:
 
-1. **Magic link sign-in works**: Enter email → receive magic link → click link → authenticated
-2. **OAuth sign-in works**: Click Google/GitHub → complete OAuth → authenticated
-3. **JWT validation works**: Go backend validates HS256 access tokens correctly
-4. **JIT provisioning works**: First API call creates user row with encrypted email
+1. **Magic link sign-in works**: Enter email → receive magic link → click link → cookie set → authenticated
+2. **OAuth sign-in works**: Click Google/GitHub → complete OAuth → cookie set → authenticated
+3. **JWT validation works**: Go backend validates HS256 JWT from cookie on every authenticated request
+4. **JIT provisioning works**: First auth creates user row with encrypted email
 5. **Onboarding gate works**: Non-onboarded users get 403 on non-allowlisted routes
 6. **Redirect logic works**: Auth pages redirect authenticated users; protected pages redirect unauthenticated users; non-onboarded users land on onboarding
-7. **Sign out works**: Session destroyed, user redirected to landing page
+7. **Sign out works**: Cookie cleared, user redirected to landing page
 8. **Landing page (S01) matches spec**: Nav, hero, features, CTAs all present
 9. **Sign-in page (S02) matches spec**: Email input, OAuth buttons, loading states
 10. **Verify page (S03) matches spec**: Email display, resend action, back link
 11. **Email encryption works**: Emails stored as ciphertext, lookups via HMAC hash
 12. **Audit logging works**: Auth events logged to `audit_log` table
-13. **All backend tests pass**: Crypto, middleware, store, service, handler tests
-14. **All frontend tests pass**: Component tests for auth pages
+13. **All backend tests pass**: Crypto, auth, middleware, store, service, handler tests
+14. **All frontend tests pass**: Component tests for auth pages, auth context tests
 15. **CI passes**: Both backend and frontend CI workflows green
 16. **No regressions**: Health checks, existing middleware stack still work

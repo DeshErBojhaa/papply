@@ -3,7 +3,8 @@
 -- Users
 CREATE TABLE users (
     id            TEXT PRIMARY KEY,
-    email         TEXT NOT NULL UNIQUE,
+    email         TEXT NOT NULL,              -- AES-256-GCM encrypted ciphertext
+    email_hash    TEXT NOT NULL UNIQUE,       -- HMAC-SHA256 hash for deterministic lookups
     name          TEXT NOT NULL DEFAULT '',
     plan_tier     TEXT NOT NULL DEFAULT 'free',
     region        TEXT NOT NULL DEFAULT '',
@@ -166,6 +167,27 @@ CREATE TABLE audit_log (
 CREATE INDEX idx_audit_log_user ON audit_log(user_id);
 CREATE INDEX idx_audit_log_action ON audit_log(action, created_at DESC);
 CREATE INDEX idx_audit_log_entity ON audit_log(entity_type, entity_id);
+
+-- Verification tokens for magic link auth (one-time use, short-lived)
+CREATE TABLE verification_tokens (
+    token      TEXT PRIMARY KEY,
+    email      TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_verification_tokens_email ON verification_tokens(email);
+CREATE INDEX idx_verification_tokens_expires ON verification_tokens(expires_at);
+
+-- OAuth provider account links (Google, GitHub → user)
+CREATE TABLE oauth_accounts (
+    id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+    user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider            TEXT NOT NULL,
+    provider_account_id TEXT NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(provider, provider_account_id)
+);
+CREATE INDEX idx_oauth_accounts_user_id ON oauth_accounts(user_id);
 
 -- Match Notification Dedup (prevents duplicate match alert emails)
 CREATE TABLE match_notifications_sent (

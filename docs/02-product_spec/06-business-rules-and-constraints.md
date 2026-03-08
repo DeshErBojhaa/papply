@@ -16,7 +16,7 @@
 | AUTH-03 | Returning users MUST be redirected to dashboard | Redirect |
 | AUTH-04 | Non-onboarded users MUST be restricted to onboarding endpoints only | Access control |
 | AUTH-05 | No password storage — auth via magic link or OAuth only | Security |
-| AUTH-06 | Session managed by NextAuth.js v5 | Implementation |
+| AUTH-06 | Session managed by Go backend JWT in `apply_session` HttpOnly cookie | Implementation |
 | AUTH-07 | OAuth providers: Google, GitHub | Configuration |
 
 ## 2. Onboarding Rules

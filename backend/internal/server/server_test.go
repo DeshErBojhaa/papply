@@ -39,7 +39,7 @@ func TestServer_HealthzReturns200(t *testing.T) {
 	redisClient := testRedisClient(t)
 
 	// pgPool is nil in unit test — healthz doesn't use it
-	srv := New(cfg, nil, redisClient)
+	srv := New(cfg, nil, redisClient, nil, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
@@ -61,7 +61,7 @@ func TestServer_HealthzReturns200(t *testing.T) {
 func TestServer_HasRequestIDHeader(t *testing.T) {
 	cfg := testConfig()
 	redisClient := testRedisClient(t)
-	srv := New(cfg, nil, redisClient)
+	srv := New(cfg, nil, redisClient, nil, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
@@ -75,7 +75,7 @@ func TestServer_HasRequestIDHeader(t *testing.T) {
 func TestServer_HasSecurityHeaders(t *testing.T) {
 	cfg := testConfig()
 	redisClient := testRedisClient(t)
-	srv := New(cfg, nil, redisClient)
+	srv := New(cfg, nil, redisClient, nil, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()

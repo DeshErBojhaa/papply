@@ -25,6 +25,7 @@ func (e *DomainError) Error() string {
 var (
 	ErrNotFound      = &DomainError{Code: "not_found", Status: http.StatusNotFound}
 	ErrValidation    = &DomainError{Code: "validation", Status: http.StatusBadRequest}
+	ErrUnauthorized  = &DomainError{Code: "unauthorized", Status: http.StatusUnauthorized}
 	ErrForbidden     = &DomainError{Code: "forbidden", Status: http.StatusForbidden}
 	ErrConflict      = &DomainError{Code: "conflict", Status: http.StatusConflict}
 	ErrLimitExceeded = &DomainError{Code: "limit_exceeded", Status: http.StatusTooManyRequests}
@@ -45,6 +46,11 @@ func NewValidation(format string, args ...any) error {
 // NewForbidden creates a forbidden error with a formatted message.
 func NewForbidden(format string, args ...any) error {
 	return &DomainError{Code: ErrForbidden.Code, Message: fmt.Sprintf(format, args...), Status: ErrForbidden.Status}
+}
+
+// NewUnauthorized creates an unauthorized error with a formatted message.
+func NewUnauthorized(format string, args ...any) error {
+	return &DomainError{Code: ErrUnauthorized.Code, Message: fmt.Sprintf(format, args...), Status: ErrUnauthorized.Status}
 }
 
 // NewConflict creates a conflict error with a formatted message.

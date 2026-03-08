@@ -30,7 +30,7 @@
 
 ## 1. Overview
 
-The Apply backend exposes a REST/JSON API. All endpoints are prefixed with `/v1/` and served by a single Go binary using `go-chi/chi` v5 as the HTTP router. Authentication uses JWTs issued by NextAuth on the Next.js frontend, validated by Go middleware on every request.
+The Apply backend exposes a REST/JSON API. All endpoints are prefixed with `/v1/` and served by a single Go binary using `go-chi/chi` v5 as the HTTP router. Authentication uses HS256-signed JWTs issued by the Go backend itself, stored in an `apply_session` HttpOnly cookie, and validated by Go middleware on every authenticated request.
 
 Key design choices:
 - **REST over GraphQL** -- simpler to cache, debug, and rate-limit for a CRUD-heavy domain
@@ -47,26 +47,27 @@ Key design choices:
 ```mermaid
 sequenceDiagram
     participant U as User (Browser)
-    participant N as Next.js (NextAuth)
+    participant N as Next.js
     participant R as Resend (Email)
     participant G as Go Backend
 
     rect rgb(240, 245, 255)
-        Note over U,R: Sign-in (one-time)
-        U->>N: Enter email on sign-in page
-        N->>R: Send magic link via Resend
-        R-->>U: Email with magic link
-        U->>N: Click magic link
-        N->>N: Verify token, create session + JWT
-        N-->>U: Redirect to dashboard (session cookie set)
+        Note over U,R: Magic Link Sign-in
+        U->>N: Enter email on /auth/signin
+        N->>G: POST /v1/auth/magic-link {email}
+        G->>R: Send magic link email
+        R-->>U: Email with callback link
+        U->>G: GET /v1/auth/callback/magic-link?token=xxx
+        G->>G: Verify token, find/create user, mint JWT
+        G-->>U: Set-Cookie: apply_session=JWT + 302 redirect
+        U->>N: GET /onboarding or /dashboard (cookie sent automatically)
     end
 
     rect rgb(240, 255, 240)
         Note over U,G: Authenticated API call (every request)
-        U->>N: getSession() — read JWT
-        U->>G: GET/POST /v1/... with Bearer token
+        U->>G: GET/POST /v1/... (apply_session cookie sent automatically)
         activate G
-        Note right of G: Auth middleware:<br/>1. Validate JWT (HS256)<br/>2. Check expiry<br/>3. Extract user_id from sub<br/>4. Lookup/JIT-create user<br/>5. Enforce onboarding gate<br/>6. Inject user_id into ctx
+        Note right of G: Auth middleware:<br/>1. Read apply_session cookie<br/>2. Validate JWT (HS256)<br/>3. Check expiry<br/>4. Extract user_id from sub<br/>5. Enforce onboarding gate<br/>6. Inject user_id into ctx
         G-->>U: JSON response
         deactivate G
     end
@@ -76,56 +77,71 @@ sequenceDiagram
 
 ```json
 {
-  "sub": "user_abc123",
+  "sub": "a1b2c3d4e5f6...",
   "email": "user@example.com",
+  "onboarded": true,
   "iat": 1708905600,
   "exp": 1709078400
 }
 ```
 
 - `sub` -- user ID, primary key in `users` table
-- `email` -- user email, used for JIT provisioning
+- `email` -- plaintext email (encrypted at rest in DB, plaintext in JWT payload)
+- `onboarded` -- onboarding status, used by Next.js middleware for redirect decisions
 - `iat` -- issued at (Unix timestamp)
 - `exp` -- expires at (Unix timestamp), 24 hours after issuance
+
+**Cookie**: stored as `apply_session` — `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`. In development, `Secure=false` and `Domain=localhost` (shared across ports).
+
+> **Note**: The JWT is minted by Go auth handlers (magic link callback, OAuth callback) using `JWT_SECRET` (HS256). The frontend never touches the token directly — the browser sends the cookie automatically on every request.
 
 ### 2.3 Auth Middleware Logic
 
 ```
 func authMiddleware(next http.Handler) http.Handler:
-    token = extractBearerToken(request.Header["Authorization"])
-    if token is empty:
+    cookie = request.Cookie("apply_session")
+    if cookie is missing:
         return 401 { code: "unauthorized", message: "Missing authentication token" }
 
-    claims, err = validateJWT(token, sharedSecret, algorithm=HS256)
+    claims, err = validateJWT(cookie.Value, JWT_SECRET, algorithm=HS256)
     if err is SignatureInvalid:
         return 401 { code: "unauthorized", message: "Invalid token signature" }
     if err is TokenExpired:
         return 401 { code: "unauthorized", message: "Token has expired" }
 
     userID = claims.Sub
-    email  = claims.Email
-
-    user, err = userStore.FindByID(ctx, userID)
-    if err is NotFound:
-        user = userStore.Create(ctx, { id: userID, email: email })  // JIT provisioning
-
-    if !user.Onboarded AND request.Path not in onboardingAllowlist:
-        return 403 { code: "forbidden", message: "Complete onboarding first" }
 
     ctx = context.WithValue(ctx, "user_id", userID)
     next.ServeHTTP(responseWriter, request.WithContext(ctx))
 ```
 
+**Note**: JIT provisioning no longer happens in auth middleware. Users are created during the auth flow itself (magic link verify or OAuth callback). By the time a request hits the auth middleware, the user already exists in the DB.
+
+**Onboarding gate** is a separate middleware (`OnboardingGate`) applied after `AuthMiddleware` on authenticated routes:
+
+```
+func onboardingGate(next http.Handler) http.Handler:
+    userID = UserIDFromContext(ctx)
+
+    if request.Path in onboardingAllowlist:
+        next.ServeHTTP(responseWriter, request)
+        return
+
+    isOnboarded = userStore.IsOnboarded(ctx, userID)
+    if !isOnboarded:
+        return 403 { code: "forbidden", message: "Complete onboarding first" }
+
+    next.ServeHTTP(responseWriter, request.WithContext(ctx))
+```
+
 The onboarding allowlist includes: `GET /v1/users/me`, `PUT /v1/users/me`, `POST /v1/users/me/onboarding`, `GET /v1/users/me/onboarding/suggestions`, `POST /v1/resumes`, `GET /v1/resumes`, `GET /v1/resumes/{id}/parse-status`, `PUT /v1/resumes/{id}`.
 
-**JIT provisioning race condition**: Concurrent first requests from the same user could attempt duplicate inserts. The `userStore.Create` uses `INSERT ... ON CONFLICT (email) DO NOTHING` with a subsequent `SELECT` to handle the race. The unique constraint on `users.email` is the ultimate safeguard.
+### 2.4 Token Lifetime Strategy
 
-### 2.4 Token Refresh Strategy
-
-- **JWT lifetime**: 24 hours
-- **Refresh mechanism**: NextAuth handles refresh transparently via its session callback. When the frontend calls `getSession()`, NextAuth checks expiry and rotates the JWT if needed.
-- **Frontend behavior**: On 401 response from the Go backend, the API client redirects the user to the sign-in page. No explicit refresh token flow is required.
-- **Why no refresh tokens**: NextAuth manages the session server-side (httpOnly cookie). The Go backend is purely a resource server -- it validates tokens but never issues them.
+- **JWT lifetime**: 24 hours (`Max-Age=86400` on cookie)
+- **No refresh tokens**: Single-token design. When the cookie expires, the user's next request gets a 401 and the API client redirects to `/auth/signin`.
+- **Frontend behavior**: On 401 from Go, redirect to `/auth/signin`. User re-authenticates via magic link or OAuth, which mints a fresh JWT and sets a new cookie.
+- **Why no refresh tokens**: At 50-200 users, daily re-auth friction is minimal. Refresh token flows add complexity (token rotation, revocation, secure storage) that doesn't pay off at this scale.
 
 ---
 
@@ -156,19 +172,36 @@ See [backend/architecture.md](../backend/architecture.md#9-health-checks) for fu
 
 | Method | Path | Description | Rate Limit |
 |--------|------|-------------|------------|
-| POST | `/v1/auth/session` | Exchange NextAuth session for API token | unauthenticated |
-| POST | `/v1/auth/refresh` | Refresh expiring JWT (v1.1, extension use) | unauthenticated |
-| POST | `/v1/auth/revoke` | Revoke token on sign-out (v1.1, extension use) | unauthenticated |
+| POST | `/v1/auth/magic-link` | Send magic link email | unauthenticated |
+| GET | `/v1/auth/callback/magic-link` | Verify magic link token, set session cookie | unauthenticated |
+| GET | `/v1/auth/google` | Start Google OAuth flow | unauthenticated |
+| GET | `/v1/auth/callback/google` | Google OAuth callback, set session cookie | unauthenticated |
+| GET | `/v1/auth/github` | Start GitHub OAuth flow | unauthenticated |
+| GET | `/v1/auth/callback/github` | GitHub OAuth callback, set session cookie | unauthenticated |
+| GET | `/v1/auth/session` | Return current auth state (reads cookie) | unauthenticated |
+| POST | `/v1/auth/signout` | Clear session cookie | unauthenticated |
 
-**Request**:
+**`POST /v1/auth/magic-link` Request**:
 ```json
-{ "session_token": "nextauth_session_abc..." }
+{ "email": "user@example.com" }
 ```
 
-**Response**:
+**`POST /v1/auth/magic-link` Response** (200 OK):
 ```json
-{ "token": "eyJhbGciOiJIUzI1NiIs...", "expires_at": "2026-02-23T12:00:00Z" }
+{ "ok": true }
 ```
+
+**`GET /v1/auth/session` Response** (authenticated):
+```json
+{ "authenticated": true, "user": { "id": "...", "email": "user@example.com" }, "onboarded": true }
+```
+
+**`GET /v1/auth/session` Response** (unauthenticated):
+```json
+{ "authenticated": false }
+```
+
+**`GET /v1/auth/callback/magic-link`**: Sets `apply_session` cookie and redirects to `{FRONTEND_URL}/dashboard` (onboarded) or `{FRONTEND_URL}/onboarding` (new user). On invalid/expired token: redirects to `{FRONTEND_URL}/auth/signin?error=invalid_link`.
 
 ### 3.3 Users
 
@@ -307,7 +340,7 @@ See [frontend/extension.md](../frontend/extension.md) for full extension archite
 **Request**:
 ```
 GET /v1/jobs?per_page=20&sort=relevance&remote_type=remote&seniority=senior&min_score=0.6
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Cookie: apply_session=eyJhbGciOiJIUzI1NiIs...
 ```
 
 **Response** (200 OK):
@@ -359,7 +392,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
 **Request**:
 ```
 GET /v1/jobs/job_8f3a2b1c/match
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Cookie: apply_session=eyJhbGciOiJIUzI1NiIs...
 ```
 
 **Response** (200 OK):
@@ -434,7 +467,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
 **Request**:
 ```
 POST /v1/applications
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Cookie: apply_session=eyJhbGciOiJIUzI1NiIs...
 Content-Type: application/json
 
 {
@@ -469,7 +502,7 @@ The `generation_status` field tracks AI content generation: `pending` -> `genera
 **Request**:
 ```
 POST /v1/applications/app_9g4h5i6j/submit
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Cookie: apply_session=eyJhbGciOiJIUzI1NiIs...
 ```
 
 No request body. The server validates: status must be `draft`, cover letter must be present, daily limit not exceeded.
@@ -508,7 +541,7 @@ No request body. The server validates: status must be `draft`, cover letter must
 **Request**:
 ```
 POST /v1/resumes
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Cookie: apply_session=eyJhbGciOiJIUzI1NiIs...
 Content-Type: multipart/form-data; boundary=----FormBoundary
 
 ------FormBoundary
@@ -813,7 +846,7 @@ cors.Handler(cors.Options{
 | Setting | Value | Rationale |
 |---------|-------|-----------|
 | Allowed origins | `FRONTEND_URL` env var (+ `EXTENSION_ORIGIN` in v1.1) | Single frontend origin; no wildcards in production. Extension origin (`chrome-extension://{id}`) added when extension ships. |
-| Allow credentials | `true` | Required for cookies (NextAuth session) |
+| Allow credentials | `true` | Required for `apply_session` HttpOnly cookie to be sent cross-origin |
 | Max age | 3600s | Reduce preflight requests; 1 hour is the practical browser max |
 | Exposed headers | Rate limit + Request ID + Retry-After | Frontend needs these for retry logic and debugging |
 
@@ -828,8 +861,6 @@ cors.Handler(cors.Options{
 The frontend API client (`lib/api.ts`) wraps `fetch` with automatic auth, error parsing, and type safety:
 
 ```typescript
-import { getSession } from "next-auth/react";
-
 class ApiError extends Error {
   constructor(
     public code: string,
@@ -842,16 +873,13 @@ class ApiError extends Error {
 }
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const session = await getSession();
   const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
+    credentials: "include",  // Browser sends apply_session cookie automatically
     headers: {
       "Content-Type": "application/json",
-      ...(session?.accessToken && {
-        Authorization: `Bearer ${session.accessToken}`,
-      }),
       ...options?.headers,
     },
   });
@@ -912,7 +940,7 @@ function handleApiError(error: unknown) {
       router.push("/404");
       break;
     case "unauthorized":
-      signIn(); // Redirect to NextAuth sign-in
+      window.location.href = "/auth/signin"; // Redirect to sign-in
       break;
     case "validation":
       return error.details?.fields as Record<string, string>; // For inline form errors
@@ -950,14 +978,22 @@ func NewRouter(deps Dependencies) chi.Router {
     r.Get("/healthz", healthHandler)
     r.Get("/readyz", readyzHandler)
 
+    // Auth endpoints (public, no JWT required)
+    r.Post("/v1/auth/magic-link", sendMagicLinkHandler)
+    r.Get("/v1/auth/callback/magic-link", verifyMagicLinkHandler)
+    r.Get("/v1/auth/google", googleRedirectHandler)
+    r.Get("/v1/auth/callback/google", googleCallbackHandler)
+    r.Get("/v1/auth/github", githubRedirectHandler)
+    r.Get("/v1/auth/callback/github", githubCallbackHandler)
+    r.Get("/v1/auth/session", getSessionHandler)
+    r.Post("/v1/auth/signout", signOutHandler)
+
     // Authenticated routes
     r.Route("/v1", func(r chi.Router) {
-        // Auth endpoints (public, no JWT required)
-        r.Post("/auth/session", authSessionHandler)
-
         // Protected routes
         r.Group(func(r chi.Router) {
-            r.Use(authMiddleware) // JWT validation + user context injection
+            r.Use(authMiddleware)     // Read apply_session cookie, validate JWT
+            r.Use(onboardingGate)    // Restrict non-onboarded users
 
             r.Route("/users", func(r chi.Router) {
                 r.Get("/me", getUserHandler)
@@ -1075,12 +1111,11 @@ func TestListJobs_WithFilters(t *testing.T) {
 
 ### 12.2 Auth Tests
 
-- Valid JWT with correct signature -> 200 + user context injected
+- Valid JWT in cookie, correct signature -> 200 + user context injected
 - Expired JWT -> 401 `unauthorized`
-- Missing `Authorization` header -> 401 `unauthorized`
+- Missing `apply_session` cookie -> 401 `unauthorized`
 - Wrong signature (tampered token) -> 401 `unauthorized`
 - Valid JWT, user not onboarded, accessing restricted endpoint -> 403 `forbidden`
-- Valid JWT, user not in DB -> JIT create user, 200
 
 ### 12.3 Contract Tests
 
@@ -1126,7 +1161,7 @@ graph LR
     Q -->|AI Operations| LLM[LLM Providers]
 ```
 
-- **Frontend and Extension** use the same API endpoints, same auth, same rate limits. The extension authenticates using the same JWT from the user's NextAuth session.
+- **Frontend and Extension** use the same API endpoints, same auth, same rate limits. The extension authenticates using the same `apply_session` cookie (the browser sends it automatically for same-site requests).
 - **AI operations are async**: `POST /v1/applications` triggers cover letter generation but responds immediately with `generation_status: "pending"`. The frontend polls until complete. This keeps response times fast and avoids HTTP timeouts on LLM calls.
 - **Domain services own business logic**: handlers parse HTTP requests and call services. Services enforce rules (daily limits, status transitions, ownership checks) and delegate to stores for persistence.
 - **Stores are pure data access**: no business logic, just SQL queries and R2 operations.
