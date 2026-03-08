@@ -55,7 +55,7 @@ All product and technical decisions made during discovery, for quick reference.
 | Frontend | Next.js 14+ (App Router) + shadcn/ui + Tailwind |
 | Deployment | Fly.io (Go API, Frankfurt), Vercel (frontend), Neon (Postgres), Upstash (Redis) |
 | GDPR | Light touch: encrypt PII, support data deletion |
-| Auth | NextAuth.js (email magic link + optional Google/GitHub OAuth) |
+| Auth | Go backend JWT in HttpOnly cookie (magic link via Resend + optional Google/GitHub OAuth) |
 | File storage | Cloudflare R2 (S3-compatible, zero egress fees) |
 | Monetization | Deferred — everyone gets free tier (2 apps/day) in v1 |
 | Cost strategy | All infrastructure on free tiers; only LLM API costs (~$40/mo) |
@@ -163,7 +163,6 @@ flowchart TD
 sequenceDiagram
     actor User
     participant FE as Next.js Frontend
-    participant Auth as NextAuth.js
     participant API as Go Backend
     participant DB as PostgreSQL
     participant R2 as Cloudflare R2
@@ -171,12 +170,11 @@ sequenceDiagram
 
     User->>FE: Visit landing page
     User->>FE: Click "Start Free"
-    FE->>Auth: Enter email (magic link)
-    Auth->>User: Send magic link via Resend
-    User->>Auth: Click magic link
-    Auth->>Auth: Verify + create session (JWT)
-    FE->>API: First API call (Bearer JWT)
+    FE->>API: POST /v1/auth/magic-link {email}
+    API->>User: Send magic link via Resend
+    User->>API: Click magic link (GET /v1/auth/callback/magic-link?token=xxx)
     API->>DB: JIT user creation (onboarded: false)
+    API-->>User: Set-Cookie: apply_session=JWT + redirect to /onboarding
 
     Note over FE: Onboarding Wizard (4 steps)
     User->>FE: Step 1 - Basic info (name, region, seniority)
@@ -331,40 +329,37 @@ Each subsystem has a dedicated design document with full detail. This table prov
 sequenceDiagram
     actor User
     participant Browser
-    participant NextAuth as NextAuth.js
-    participant Resend
+    participant NextJS as Next.js
     participant GoAPI as Go Backend
+    participant Resend
 
-    User->>Browser: Enter email on /auth/signin
-    Browser->>NextAuth: Request magic link
-    NextAuth->>Resend: Send magic link email
-    Resend-->>User: Email with login link
+    User->>NextJS: Enter email on /auth/signin
+    NextJS->>GoAPI: POST /v1/auth/magic-link {email}
+    GoAPI->>Resend: Send magic link email
+    Resend-->>User: Email with callback link
 
     User->>Browser: Click magic link
-    Browser->>NextAuth: Verify token
-    NextAuth->>NextAuth: Create session + JWT
-    Note over NextAuth: JWT: { sub: user_id, email, iat, exp }
+    Browser->>GoAPI: GET /v1/auth/callback/magic-link?token=xxx
+    GoAPI->>GoAPI: Verify token, find/create user, mint JWT
+    Note over GoAPI: JWT: { sub: user_id, email, onboarded, iat, exp }
+    GoAPI-->>Browser: Set-Cookie: apply_session=JWT + 302 redirect
 
-    Browser->>GoAPI: API request (Authorization: Bearer JWT)
-    GoAPI->>GoAPI: Validate JWT signature (HS256)
-    GoAPI->>GoAPI: Extract user_id into request context
+    Browser->>GoAPI: API request (apply_session cookie sent automatically)
+    GoAPI->>GoAPI: Read cookie → Validate JWT (HS256) → Extract user_id
 
-    alt First-time user
-        GoAPI->>GoAPI: JIT create user row (onboarded: false)
-    end
-
-    alt Non-onboarded user
-        GoAPI->>GoAPI: Restrict to onboarding + profile endpoints
+    alt Non-onboarded user accessing restricted endpoint
+        GoAPI->>GoAPI: OnboardingGate middleware → 403 forbidden
     end
 
     GoAPI-->>Browser: Response with user data
 ```
 
-- **JWT strategy**: Stateless, symmetric HS256 signing with shared secret between NextAuth and Go backend.
-- **JWT rotation**: Secret rotation uses dual-key validation — accept both old and new secrets during a transition window (e.g., 24h), then retire the old secret. Rotation triggered manually via config change + redeploy.
-- **JIT provisioning**: Users created in the database on their first API call. No separate registration step.
-- **Authorization**: Non-onboarded users restricted to onboarding endpoints. All resource access is user-scoped (own data only).
-- **OAuth**: Optional Google/GitHub as secondary providers via NextAuth.
+- **JWT strategy**: Stateless, symmetric HS256 signing. Go is both the issuer and validator — no cross-service trust boundary.
+- **Cookie**: `apply_session` — `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`. Browser sends it automatically — frontend has zero token handling.
+- **JWT rotation**: Secret rotation uses dual-key validation — accept both old and new secrets during a 24h transition window, then retire the old secret.
+- **JIT provisioning**: Users are created during the auth flow itself (magic link callback, OAuth callback). Not on first API call.
+- **Authorization**: Non-onboarded users restricted to onboarding endpoints via `OnboardingGate` middleware. All resource access is user-scoped.
+- **OAuth**: Optional Google/GitHub. Go handles OAuth callbacks, exchanges the code, finds/creates the user, and mints the JWT — same flow as magic link.
 
 ### 7.2 Observability
 

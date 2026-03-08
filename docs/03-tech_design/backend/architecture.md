@@ -104,7 +104,7 @@ Onion order: outermost runs first on request, last on response.
 | 6 | Security Headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` |
 | 7 | CORS | Allow frontend origin, credentials, standard headers |
 | 8 | Rate Limit | Redis-backed sliding window, per-user + per-IP |
-| 9 | Auth | Validate JWT from NextAuth, extract user ID. Skip public routes |
+| 9 | Auth | Validate JWT from `apply_session` cookie (HS256, Go-issued), extract user ID. Skip public routes. |
 
 ```mermaid
 flowchart LR
@@ -411,8 +411,9 @@ Env vars only. `config.Load()` validates all required vars at startup — lists 
 |----------|----------|-------------|
 | `DATABASE_URL` | Yes | Postgres connection string |
 | `REDIS_URL` | Yes | Redis/Upstash connection string |
-| `JWT_SECRET` | Yes | NextAuth JWT validation secret |
-| `NEXTAUTH_URL` | Yes | NextAuth issuer URL |
+| `JWT_SECRET` | Yes | HS256 signing key for JWTs (Go issues and validates) |
+| `EMAIL_ENCRYPTION_KEY` | Yes | AES-256 key for email encryption (32 bytes, hex-encoded) |
+| `RESEND_API_KEY` | Yes | Resend API key for magic link emails |
 | `R2_ENDPOINT` | Yes | Cloudflare R2 endpoint |
 | `R2_ACCESS_KEY` | Yes | R2 access key |
 | `R2_SECRET_KEY` | Yes | R2 secret key |
@@ -504,7 +505,7 @@ The `notification.Service` dispatches email notifications via Resend. All emails
 
 | Email | Trigger | Content | Schedule |
 |-------|---------|---------|----------|
-| **Magic link** | Auth sign-in | Login link (handled by NextAuth + Resend) | On demand |
+| **Magic link** | Auth sign-in | Login link sent via Go backend + Resend | On demand |
 | **Welcome** | After onboarding complete | Welcome message, quick tips, what to expect | On demand |
 | **New match alerts** | After ingestion, if user has matches >= 85% | Top new high-score matches (max 5 per email) | After each ingestion |
 | **Daily digest** | Cron worker: daily at 8am UTC | New matches, pending drafts count, status updates summary | `0 8 * * *` |

@@ -23,7 +23,7 @@
 
 ## 1. Overview
 
-The Apply frontend is a Next.js 14+ application using the App Router. Server-side rendering handles the landing page for SEO. All authenticated pages use client components for interactive UI. The design system is built on shadcn/ui + Tailwind CSS for consistent, accessible components. TanStack Query manages all server state with caching, deduplication, and background refetching. Forms use React Hook Form with Zod schemas for type-safe validation. Authentication flows through NextAuth.js v5 with email magic links and OAuth providers.
+The Apply frontend is a Next.js 14+ application using the App Router. Server-side rendering handles the landing page for SEO. All authenticated pages use client components for interactive UI. The design system is built on shadcn/ui + Tailwind CSS for consistent, accessible components. TanStack Query manages all server state with caching, deduplication, and background refetching. Forms use React Hook Form with Zod schemas for type-safe validation. Authentication is handled by the Go backend — it issues HS256 JWTs stored in an `apply_session` HttpOnly cookie. The frontend has no auth deps: no token handling, no `Authorization` headers, just `credentials: 'include'`.
 
 The frontend communicates exclusively with the Go backend via REST API. There is no direct database access from the frontend.
 
@@ -37,7 +37,7 @@ The frontend communicates exclusively with the Go backend via REST API. There is
 | UI Components | shadcn/ui | Copy-paste components, fully customizable, Tailwind-native, accessible by default |
 | Styling | Tailwind CSS | Utility-first, consistent with shadcn/ui, no runtime CSS overhead |
 | Server State | TanStack Query (React Query) | Cache management, optimistic updates, background refetch, request deduplication |
-| Auth | NextAuth.js v5 | Email magic links + Google/GitHub OAuth, session management, JWT for API calls |
+| Auth | Go backend (cookie-based) | Go issues HS256 JWT in `apply_session` HttpOnly cookie. Frontend reads auth state via `GET /v1/auth/session`. No frontend auth library needed. |
 | Forms | React Hook Form + Zod | Type-safe validation, minimal re-renders, declarative schema definition |
 | Icons | Lucide React | Consistent with shadcn/ui icon style, tree-shakeable |
 | Toasts | sonner (or custom) | Lightweight, accessible, supports undo actions within dismiss window |
@@ -77,7 +77,8 @@ graph TB
 
     subgraph Infra["Infrastructure"]
         APIClient["API Client (lib/api.ts)"]
-        NextAuth["NextAuth.js v5"]
+        AuthCtx["Auth Context (lib/auth-context.tsx)"]
+        Middleware["Next.js Middleware (middleware.ts)"]
     end
 
     Pages --> Layouts
@@ -86,7 +87,8 @@ graph TB
     Features --> Shared
     Features --> Hooks
     Hooks --> APIClient
-    APIClient --> NextAuth
+    Features --> AuthCtx
+    Middleware -->|"reads apply_session cookie"| Middleware
 ```
 
 ---
@@ -375,7 +377,7 @@ The API client is a typed wrapper around `fetch` that handles authentication, er
 | `getNotificationPrefs()` | `GET /v1/notifications/preferences` | Notification preferences |
 | `updateNotificationPrefs(data)` | `PUT /v1/notifications/preferences` | Update preferences |
 
-The client is a class wrapping `fetch` with automatic `Authorization: Bearer <jwt>` injection, JSON parsing, and typed error handling (`ApiError` with status, message, code). It lives in `lib/api.ts`.
+The client is a thin `fetch` wrapper with `credentials: 'include'` (browser sends `apply_session` cookie automatically), JSON parsing, and typed error handling (`ApiError` with status, message, code). It lives in `lib/api.ts`. No token injection needed — the cookie is sent automatically.
 
 ### Hook Integration Pattern
 
@@ -758,7 +760,7 @@ frontend/
 │   │   │       └── page.tsx              # Account, notifications, GDPR, delete
 │   │   └── api/
 │   │       └── auth/
-│   │           └── [...nextauth]/route.ts  # NextAuth API route
+│   │           └── (no NextAuth route — Go handles auth)
 │   │
 │   ├── components/
 │   │   ├── ui/                           # shadcn/ui (auto-generated)
@@ -817,8 +819,9 @@ frontend/
 │   │   └── use-toast.ts                  # Toast notification hook
 │   │
 │   ├── lib/
-│   │   ├── api.ts                        # Typed API client (fetch + auth + errors)
-│   │   ├── auth.ts                       # NextAuth configuration
+│   │   ├── api.ts                        # Typed API client (fetch + credentials:include + errors)
+│   │   ├── auth-context.tsx              # Auth state context + useAuth() hook
+│   │   ├── auth-actions.ts               # sendMagicLink, signOut, OAuth redirects
 │   │   └── utils.ts                      # Shared utilities (cn, formatDate, etc.)
 │   │
 │   └── types/
@@ -839,7 +842,7 @@ frontend/
 |---------|---------|
 | `next` (14+) | Framework: App Router, SSR, file-based routing |
 | `react` / `react-dom` (18+) | UI library |
-| `next-auth` v5 | Authentication: magic links + OAuth |
+| ~~`next-auth`~~ | Not used — Go backend handles auth |
 | `@tanstack/react-query` | Server state: caching, deduplication, background refetch |
 | `react-hook-form` | Form state management with minimal re-renders |
 | `zod` | Schema validation (shared with API contracts) |
@@ -870,27 +873,30 @@ Dev dependencies:
 All data flows through the Go backend REST API. The frontend never accesses the database directly. See [api.md](../backend/api.md) for endpoint contracts.
 
 - Base URL configured via `NEXT_PUBLIC_API_URL` environment variable
-- All authenticated requests include `Authorization: Bearer <jwt>` header
+- All authenticated requests use `credentials: 'include'` — browser sends `apply_session` cookie automatically
 - Error responses follow a consistent `{ error: { code, message, details } }` shape
 - Pagination uses cursor-based `{ data, pagination: { per_page, next_cursor, has_more, total } }` pattern
 
-### NextAuth
+### Auth (Go-issued cookie)
 
-Handles the complete authentication lifecycle:
+Authentication is owned entirely by the Go backend. The frontend has no auth library.
 
 ```
-Magic link: Enter email -> API sends email -> User clicks link -> NextAuth callback -> JWT issued
-OAuth: Click Google/GitHub -> Provider flow -> NextAuth callback -> JWT issued
+Magic link: Enter email → POST /v1/auth/magic-link → User clicks email link
+           → GET /v1/auth/callback/magic-link → Go mints JWT → Set-Cookie: apply_session → redirect
+
+OAuth:      Click Google/GitHub → GET /v1/auth/google → Provider flow
+           → GET /v1/auth/callback/google → Go mints JWT → Set-Cookie: apply_session → redirect
 ```
 
-The JWT is stored in an HTTP-only cookie and injected into API requests by the API client layer. Token refresh is handled transparently by NextAuth.
+The `apply_session` cookie is `HttpOnly; Secure; SameSite=Lax`. The browser sends it automatically on every request — no `Authorization` header injection, no token management in frontend code. Auth state is read via `GET /v1/auth/session` on mount (`AuthProvider` in root layout).
 
 ### Browser Extension (v1.1)
 
 The browser extension (planned for v1.1) shares:
 - **API client patterns**: Same typed client structure, same auth mechanism
 - **Type definitions**: Shared `types/index.ts` contracts
-- **Auth flow**: Extension authenticates via the same NextAuth endpoint, stores JWT in extension storage
+- **Auth flow**: Extension uses the same `apply_session` cookie mechanism — same Go auth endpoints
 
 The extension does not share React components with the web app (different rendering context), but the data layer is intentionally aligned to minimize divergence.
 
