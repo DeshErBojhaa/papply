@@ -11,7 +11,8 @@ func requiredEnv(t *testing.T) {
 	t.Setenv("REDIS_URL", "redis://localhost:6379")
 	t.Setenv("FRONTEND_URL", "http://localhost:3000")
 	t.Setenv("JWT_SECRET", "test-secret")
-	t.Setenv("NEXTAUTH_URL", "http://localhost:3000")
+	t.Setenv("RESEND_API_KEY", "re_test_xxxx")
+	t.Setenv("EMAIL_ENCRYPTION_KEY", "0000000000000000000000000000000000000000000000000000000000000000")
 }
 
 func TestLoad_AllRequiredVarsPresent(t *testing.T) {
@@ -51,7 +52,8 @@ func TestLoad_MissingMultipleRequiredVars(t *testing.T) {
 	t.Setenv("REDIS_URL", "")
 	t.Setenv("FRONTEND_URL", "")
 	t.Setenv("JWT_SECRET", "")
-	t.Setenv("NEXTAUTH_URL", "")
+	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("EMAIL_ENCRYPTION_KEY", "")
 	_, err := Load()
 	if err == nil {
 		t.Fatal("expected error, got nil")
@@ -62,7 +64,8 @@ func TestLoad_MissingMultipleRequiredVars(t *testing.T) {
 		"REDIS_URL is required",
 		"FRONTEND_URL is required",
 		"JWT_SECRET is required",
-		"NEXTAUTH_URL is required",
+		"RESEND_API_KEY is required",
+		"EMAIL_ENCRYPTION_KEY is required",
 	} {
 		if !contains(msg, want) {
 			t.Errorf("error missing %q, got: %s", want, msg)

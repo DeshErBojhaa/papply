@@ -19,6 +19,7 @@ import (
 	"github.com/DeshErBojhaa/apply/backend/internal/config"
 	"github.com/DeshErBojhaa/apply/backend/internal/handler"
 	"github.com/DeshErBojhaa/apply/backend/internal/middleware"
+	"github.com/DeshErBojhaa/apply/backend/internal/service"
 )
 
 // Server holds the HTTP server and its dependencies.
@@ -31,12 +32,19 @@ type Server struct {
 }
 
 // New creates a configured Server with middleware and routes.
-func New(cfg *config.Config, pgPool *pgxpool.Pool, redisClient *goredis.Client) *Server {
+func New(
+	cfg *config.Config,
+	pgPool *pgxpool.Pool,
+	redisClient *goredis.Client,
+	userService *service.UserService,
+	userHandler *handler.UserHandler,
+	authHandler *handler.AuthHandler,
+) *Server {
 	shutdownFlag := &atomic.Bool{}
 
 	r := chi.NewRouter()
 
-	// Middleware stack (order matters per architecture spec)
+	// Global middleware (all requests)
 	r.Use(middleware.Recovery)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
@@ -45,10 +53,30 @@ func New(cfg *config.Config, pgPool *pgxpool.Pool, redisClient *goredis.Client) 
 	r.Use(middleware.SecHeaders)
 	r.Use(middleware.CORS(cfg.FrontendURL))
 
-	// Health check routes
+	// Health checks (public)
 	health := handler.NewHealthHandler(pgPool, redisClient, shutdownFlag)
 	r.Get("/healthz", health.Healthz)
 	r.Get("/readyz", health.Readyz)
+
+	// Auth routes (public — no JWT required)
+	r.Post("/v1/auth/magic-link", authHandler.SendMagicLink)
+	r.Get("/v1/auth/callback/magic-link", authHandler.VerifyMagicLink)
+	r.Get("/v1/auth/google", authHandler.GoogleRedirect)
+	r.Get("/v1/auth/callback/google", authHandler.GoogleCallback)
+	r.Get("/v1/auth/github", authHandler.GithubRedirect)
+	r.Get("/v1/auth/callback/github", authHandler.GithubCallback)
+	r.Get("/v1/auth/session", authHandler.GetSession)
+	r.Post("/v1/auth/signout", authHandler.SignOut)
+
+	// Authenticated routes
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(cfg.JWTSecret))
+		r.Use(middleware.OnboardingGate(userService))
+
+		r.Get("/v1/users/me", userHandler.GetProfile)
+		r.Put("/v1/users/me", userHandler.UpdateProfile)
+		r.Post("/v1/users/me/onboarding", userHandler.CompleteOnboarding)
+	})
 
 	return &Server{
 		httpServer: &http.Server{
@@ -88,27 +116,20 @@ func (s *Server) Router() http.Handler {
 func (s *Server) shutdown() {
 	slog.Info("shutdown initiated")
 
-	// Phase 1: readyz returns 503
 	s.shutdownFlag.Store(true)
 
-	// Phase 2-3: drain HTTP connections
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(s.cfg.ShutdownTimeout)*time.Second)
 	defer cancel()
 	if err := s.httpServer.Shutdown(ctx); err != nil {
 		slog.Error("http shutdown error", "error", err)
 	}
 
-	// Phase 7: close Redis
-	closeCtx, closeCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer closeCancel()
-	_ = closeCtx
 	if s.redisClient != nil {
 		if err := s.redisClient.Close(); err != nil {
 			slog.Error("redis close error", "error", err)
 		}
 	}
 
-	// Phase 8: close Postgres
 	if s.pgPool != nil {
 		s.pgPool.Close()
 	}
