@@ -32,6 +32,7 @@ const (
 type AuthHandler struct {
 	tokenStore   postgres.TokenStore
 	oauthStore   postgres.OAuthStore
+	auditStore   postgres.AuditStore
 	userService  *service.UserService
 	emailSender  *email.Sender
 	jwtSecret    string
@@ -47,6 +48,7 @@ type AuthHandler struct {
 type AuthHandlerConfig struct {
 	TokenStore   postgres.TokenStore
 	OAuthStore   postgres.OAuthStore
+	AuditStore   postgres.AuditStore
 	UserService  *service.UserService
 	EmailSender  *email.Sender
 	JWTSecret    string
@@ -66,6 +68,7 @@ func NewAuthHandler(cfg AuthHandlerConfig) *AuthHandler {
 	h := &AuthHandler{
 		tokenStore:   cfg.TokenStore,
 		oauthStore:   cfg.OAuthStore,
+		auditStore:   cfg.AuditStore,
 		userService:  cfg.UserService,
 		emailSender:  cfg.EmailSender,
 		jwtSecret:    cfg.JWTSecret,
@@ -152,6 +155,7 @@ func (h *AuthHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Request) {
 
 	emailAddr, err := h.tokenStore.FindAndDelete(r.Context(), token)
 	if err != nil {
+		h.audit(r.Context(), "", "auth.login_failed", "session", "", map[string]string{"reason": "invalid_token", "provider": "magic_link"})
 		http.Redirect(w, r, h.frontendURL+"/auth/signin?error=invalid_link", http.StatusFound)
 		return
 	}
@@ -168,6 +172,8 @@ func (h *AuthHandler) VerifyMagicLink(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, h.frontendURL+"/auth/signin?error=server_error", http.StatusFound)
 		return
 	}
+
+	h.audit(r.Context(), user.ID, "auth.login", "user", user.ID, map[string]string{"provider": "magic_link"})
 
 	if user.Onboarded {
 		http.Redirect(w, r, h.frontendURL+"/dashboard", http.StatusFound)
@@ -295,6 +301,12 @@ func (h *AuthHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 
 // SignOut handles POST /v1/auth/signout.
 func (h *AuthHandler) SignOut(w http.ResponseWriter, r *http.Request) {
+	// Best-effort: extract user ID from cookie for audit log
+	if cookie, err := r.Cookie(auth.CookieName); err == nil {
+		if claims, err := auth.ParseToken(cookie.Value, h.jwtSecret); err == nil {
+			h.audit(r.Context(), claims.Subject, "auth.signout", "session", claims.Subject, nil)
+		}
+	}
 	auth.ClearSessionCookie(w, h.secureCookie)
 	respondJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -329,6 +341,8 @@ func (h *AuthHandler) handleOAuthUser(w http.ResponseWriter, r *http.Request, pr
 		http.Redirect(w, r, h.frontendURL+"/auth/signin?error=server_error", http.StatusFound)
 		return
 	}
+
+	h.audit(r.Context(), user.ID, "auth.login", "user", user.ID, map[string]string{"provider": provider})
 
 	if user.Onboarded {
 		http.Redirect(w, r, h.frontendURL+"/dashboard", http.StatusFound)
@@ -398,6 +412,22 @@ func fetchGoogleUserInfo(ctx context.Context, accessToken string) (*googleUserIn
 		return nil, err
 	}
 	return &info, nil
+}
+
+// audit logs an event fire-and-forget — never fails the request.
+func (h *AuthHandler) audit(ctx context.Context, userID, action, entityType, entityID string, metadata map[string]string) {
+	if h.auditStore == nil {
+		return
+	}
+	if err := h.auditStore.Log(ctx, postgres.AuditEntry{
+		UserID:     userID,
+		Action:     action,
+		EntityType: entityType,
+		EntityID:   entityID,
+		Metadata:   metadata,
+	}); err != nil {
+		slog.Error("audit log failed", "action", action, "error", err)
+	}
 }
 
 func fetchGithubUserInfo(ctx context.Context, accessToken string) (githubID, primaryEmail string, err error) {

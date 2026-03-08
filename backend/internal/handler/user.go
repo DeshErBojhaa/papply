@@ -2,22 +2,25 @@ package handler
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/DeshErBojhaa/apply/backend/internal/domain"
 	"github.com/DeshErBojhaa/apply/backend/internal/middleware"
 	"github.com/DeshErBojhaa/apply/backend/internal/service"
+	"github.com/DeshErBojhaa/apply/backend/internal/store/postgres"
 )
 
 // UserHandler handles user profile and onboarding endpoints.
 type UserHandler struct {
-	service *service.UserService
+	service    *service.UserService
+	auditStore postgres.AuditStore
 }
 
 // NewUserHandler creates a UserHandler.
-func NewUserHandler(svc *service.UserService) *UserHandler {
-	return &UserHandler{service: svc}
+func NewUserHandler(svc *service.UserService, auditStore postgres.AuditStore) *UserHandler {
+	return &UserHandler{service: svc, auditStore: auditStore}
 }
 
 // userResponse is the JSON shape returned for user profile endpoints.
@@ -107,6 +110,7 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	h.auditFireForget(r, userID, "user.profile_update", "user", userID, nil)
 	respondJSON(w, http.StatusOK, toUserResponse(user))
 }
 
@@ -117,5 +121,21 @@ func (h *UserHandler) CompleteOnboarding(w http.ResponseWriter, r *http.Request)
 		respondError(w, err)
 		return
 	}
+	h.auditFireForget(r, userID, "user.onboarding_complete", "user", userID, nil)
 	respondJSON(w, http.StatusOK, map[string]string{"message": "onboarding complete"})
+}
+
+func (h *UserHandler) auditFireForget(r *http.Request, userID, action, entityType, entityID string, metadata map[string]string) {
+	if h.auditStore == nil {
+		return
+	}
+	if err := h.auditStore.Log(r.Context(), postgres.AuditEntry{
+		UserID:     userID,
+		Action:     action,
+		EntityType: entityType,
+		EntityID:   entityID,
+		Metadata:   metadata,
+	}); err != nil {
+		slog.Error("audit log failed", "action", action, "error", err)
+	}
 }

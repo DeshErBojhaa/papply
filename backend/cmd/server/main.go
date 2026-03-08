@@ -83,16 +83,18 @@ func run() error {
 	userStore := postgres.NewUserStore(pgPool)
 	tokenStore := postgres.NewTokenStore(pgPool)
 	oauthStore := postgres.NewOAuthStore(pgPool)
+	auditStore := postgres.NewAuditStore(pgPool)
 
 	// Services
 	userService := service.NewUserService(userStore, encryptor)
 	emailSender := email.NewSender(cfg.ResendAPIKey, "Apply <noreply@apply.app>")
 
 	// Handlers
-	userHandler := handler.NewUserHandler(userService)
+	userHandler := handler.NewUserHandler(userService, auditStore)
 	authHandler := handler.NewAuthHandler(handler.AuthHandlerConfig{
 		TokenStore:         tokenStore,
 		OAuthStore:         oauthStore,
+		AuditStore:         auditStore,
 		UserService:        userService,
 		EmailSender:        emailSender,
 		JWTSecret:          cfg.JWTSecret,
