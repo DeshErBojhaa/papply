@@ -35,7 +35,9 @@ describe('VerifyEmailPage', () => {
 
     expect(await screen.findByText(/email resent/i)).toBeInTheDocument();
     // Cooldown puts button in disabled state with countdown
-    await waitFor(() => expect(screen.getByRole('button', { name: /resend email/i })).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /resend email/i })).toBeDisabled(),
+    );
   });
 
   it('shows error message when resend fails', async () => {

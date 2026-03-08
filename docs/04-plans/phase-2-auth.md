@@ -1,6 +1,6 @@
 # Phase 2: Authentication & Session Management — Implementation Plan
 
-**Status**: Not Started
+**Status**: Complete
 **Last Updated**: 2026-03-08
 **Phase Duration**: ~7 days
 **Prerequisites**: Phase 1 complete (repo, CI, DB, health checks all working)
@@ -215,7 +215,7 @@ flowchart LR
 
 ### Steps
 
-- [ ] **2A.1** — Install Go dependencies
+- [x]**2A.1** — Install Go dependencies
   ```bash
   cd backend
   go get github.com/golang-jwt/jwt/v5
@@ -228,7 +228,7 @@ flowchart LR
   - `golang.org/x/oauth2` — OAuth2 client (authorization URL generation, code exchange, token fetch)
   - `golang.org/x/crypto` — HKDF for deriving HMAC key from encryption key (email hashing)
 
-- [ ] **2A.2** — Update `001_initial.up.sql` to include auth tables
+- [x]**2A.2** — Update `001_initial.up.sql` to include auth tables
 
   **Why modify in-place instead of adding a new migration?** No production data exists. No deployed environments have run the migration. Adding ALTER TABLE + new migrations creates unnecessary complexity for a greenfield app. Cleaner to get the schema right from the start.
 
@@ -285,7 +285,7 @@ flowchart LR
   - `email_hash` column uses HMAC-SHA256 (deterministic) for WHERE clause lookups since encrypted `email` is non-deterministic (random nonce per encryption).
   - Single migration file — no migration sequencing to worry about.
 
-- [ ] **2A.3** — Update config — `backend/internal/config/config.go`
+- [x]**2A.3** — Update config — `backend/internal/config/config.go`
 
   Changes:
   1. **Remove** `NextAuthURL` field and its validation
@@ -346,7 +346,7 @@ flowchart LR
   }
   ```
 
-- [ ] **2A.4** — Create Resend email client — `backend/internal/email/resend.go`
+- [x]**2A.4** — Create Resend email client — `backend/internal/email/resend.go`
 
   Simple HTTP client for Resend API. No SDK needed — just a POST request.
 
@@ -376,7 +376,7 @@ flowchart LR
   - `from` defaults to `Apply <noreply@yourdomain.com>` if not configured
   - Returns error with context on failure (non-2xx response, network error)
 
-- [ ] **2A.5** — Create JWT + cookie helpers — `backend/internal/auth/token.go`
+- [x]**2A.5** — Create JWT + cookie helpers — `backend/internal/auth/token.go`
 
   ```go
   // backend/internal/auth/token.go
@@ -435,7 +435,7 @@ flowchart LR
 
   **Why no `iss`/`aud` claims?** Go is both issuer and validator — there's no cross-service trust boundary where these claims add value. If we add more services later, we can add them then.
 
-- [ ] **2A.6** — Add `ErrUnauthorized` to errs package — `backend/internal/errs/errors.go`
+- [x]**2A.6** — Add `ErrUnauthorized` to errs package — `backend/internal/errs/errors.go`
 
   The existing errs package has no 401 error type. Auth middleware needs one.
 
@@ -467,7 +467,7 @@ flowchart LR
 
 ### Steps
 
-- [ ] **2B.1** — Install UI dependencies
+- [x]**2B.1** — Install UI dependencies
   ```bash
   cd frontend
   # shadcn/ui init (sets up component infrastructure)
@@ -490,7 +490,7 @@ flowchart LR
   - ~~`jose`~~ — No frontend JWT minting
   - ~~`@neondatabase/serverless`~~ — Frontend doesn't touch the database
 
-- [ ] **2B.2** — Create Landing Page (S01) — `frontend/src/app/page.tsx`
+- [x]**2B.2** — Create Landing Page (S01) — `frontend/src/app/page.tsx`
 
   **Route**: `/` (unauthenticated, server-rendered)
 
@@ -527,7 +527,7 @@ flowchart LR
           └── features.tsx            # Feature card grid
   ```
 
-- [ ] **2B.3** — Create Sign In Page (S02) — `frontend/src/app/auth/signin/page.tsx`
+- [x]**2B.3** — Create Sign In Page (S02) — `frontend/src/app/auth/signin/page.tsx`
 
   **Route**: `/auth/signin` (unauthenticated, client component)
 
@@ -559,7 +559,7 @@ flowchart LR
   - **Error state**: Show inline error below email input if validation fails or API returns an error
   - Centered card layout on gradient background
 
-- [ ] **2B.4** — Create Verify Email Page (S03) — `frontend/src/app/auth/verify/page.tsx`
+- [x]**2B.4** — Create Verify Email Page (S03) — `frontend/src/app/auth/verify/page.tsx`
 
   **Route**: `/auth/verify` (unauthenticated, client component)
 
@@ -586,7 +586,7 @@ flowchart LR
   - AUTH-01: Magic link expires after 10 minutes (configured in Go handler)
   - Resend invalidates the previous token (Go deletes old tokens for same email)
 
-- [ ] **2B.5** — Create auth layout — `frontend/src/app/auth/layout.tsx`
+- [x]**2B.5** — Create auth layout — `frontend/src/app/auth/layout.tsx`
 
   Shared layout for `/auth/*` pages:
   ```typescript
@@ -637,7 +637,7 @@ flowchart LR
 
 ### Steps
 
-- [ ] **2C.1** — Create `backend/internal/crypto/email.go` (email encryption utilities)
+- [x]**2C.1** — Create `backend/internal/crypto/email.go` (email encryption utilities)
 
   ```go
   // backend/internal/crypto/email.go
@@ -672,7 +672,7 @@ flowchart LR
   - Email is lowercased and trimmed before encryption/hashing (normalize)
   - This is a pure utility with no database dependency — easy to unit test
 
-- [ ] **2C.2** — Create `backend/internal/domain/user.go` (User domain model)
+- [x]**2C.2** — Create `backend/internal/domain/user.go` (User domain model)
 
   ```go
   // backend/internal/domain/user.go
@@ -701,7 +701,7 @@ flowchart LR
 
   **Directory decision:** Create `backend/internal/domain/` for shared domain types. This avoids circular imports between `store/`, `handler/`, and `service/` packages. The `domain` package has zero dependencies — it only defines types.
 
-- [ ] **2C.3** — Create `backend/internal/store/postgres/user_store.go` (UserStore implementation)
+- [x]**2C.3** — Create `backend/internal/store/postgres/user_store.go` (UserStore implementation)
 
   **Interface:**
   ```go
@@ -756,7 +756,7 @@ flowchart LR
   - Store returns encrypted email in the `Email` field — the service layer decrypts before returning to handlers.
   - Use `pgx.Row.Scan()` directly — no ORM. Match Phase 1 patterns (`postgres.go`, `migrate.go`).
 
-- [ ] **2C.4** — Create `backend/internal/service/user_service.go` (User domain service)
+- [x]**2C.4** — Create `backend/internal/service/user_service.go` (User domain service)
 
   The service sits between handlers and store. It handles encryption/decryption and business logic.
 
@@ -797,7 +797,7 @@ flowchart LR
 
   **Why a service layer?** Later phases add business rules (e.g., Phase 5: trigger match recomputation on skill changes). Having the service from the start keeps handlers thin and business logic testable.
 
-- [ ] **2C.5** — Create `backend/internal/handler/user.go` (User HTTP handlers)
+- [x]**2C.5** — Create `backend/internal/handler/user.go` (User HTTP handlers)
 
   **Endpoints for Phase 2:**
 
@@ -835,7 +835,7 @@ flowchart LR
 
   **`toUserResponse`** maps the domain `User` to a JSON-safe response (excludes internal fields, formats timestamps).
 
-- [ ] **2C.6** — Create `backend/internal/handler/response.go` (JSON response helpers)
+- [x]**2C.6** — Create `backend/internal/handler/response.go` (JSON response helpers)
 
   ```go
   // respondJSON writes a JSON response with the given status code.
@@ -910,7 +910,7 @@ sequenceDiagram
 
 ### Steps
 
-- [ ] **2D.1** — Create `backend/internal/store/postgres/token_store.go` (verification token store)
+- [x]**2D.1** — Create `backend/internal/store/postgres/token_store.go` (verification token store)
 
   ```go
   type TokenStore interface {
@@ -941,7 +941,7 @@ sequenceDiagram
 
   **Design:** `FindAndDelete` is atomic — the token is consumed (deleted) in the same query that reads it. No TOCTOU race.
 
-- [ ] **2D.2** — Create `backend/internal/store/postgres/oauth_store.go` (OAuth account store)
+- [x]**2D.2** — Create `backend/internal/store/postgres/oauth_store.go` (OAuth account store)
 
   ```go
   type OAuthStore interface {
@@ -964,7 +964,7 @@ sequenceDiagram
   ON CONFLICT (provider, provider_account_id) DO NOTHING;
   ```
 
-- [ ] **2D.3** — Create magic link handlers — `backend/internal/handler/auth.go`
+- [x]**2D.3** — Create magic link handlers — `backend/internal/handler/auth.go`
 
   ```go
   type AuthHandler struct {
@@ -1017,7 +1017,7 @@ sequenceDiagram
   - 10-minute expiry enforced at DB level (`expires_at > NOW()`)
   - Old tokens invalidated on resend (`DeleteByEmail`)
 
-- [ ] **2D.4** — Create OAuth handlers (in same `auth.go`)
+- [x]**2D.4** — Create OAuth handlers (in same `auth.go`)
 
   **`GET /v1/auth/google`** — Start Google OAuth:
   ```go
@@ -1070,7 +1070,7 @@ sequenceDiagram
   }
   ```
 
-- [ ] **2D.5** — Create session + signout handlers (in same `auth.go`)
+- [x]**2D.5** — Create session + signout handlers (in same `auth.go`)
 
   **`GET /v1/auth/session`** — Return current auth state:
   ```go
@@ -1093,7 +1093,7 @@ sequenceDiagram
 
   **Note:** `GetSession` does NOT go through the auth middleware — it IS the session check. It's a public endpoint that reads the cookie directly.
 
-- [ ] **2D.6** — Create JWT validation middleware — `backend/internal/middleware/auth.go`
+- [x]**2D.6** — Create JWT validation middleware — `backend/internal/middleware/auth.go`
 
   **Context key and extraction helper:**
   ```go
@@ -1148,7 +1148,7 @@ sequenceDiagram
   }
   ```
 
-- [ ] **2D.7** — Create onboarding gate middleware — `backend/internal/middleware/onboarding.go`
+- [x]**2D.7** — Create onboarding gate middleware — `backend/internal/middleware/onboarding.go`
 
   Separate from auth middleware for cleaner composition. Depends on a user lookup.
 
@@ -1213,7 +1213,7 @@ sequenceDiagram
 
   **Why exact match only?** Prefix matching would implicitly allow any subpath. Exact matching is safer. If Phase 3+ needs parameterized routes, they must be added explicitly.
 
-- [ ] **2D.8** — Wire everything into the server
+- [x]**2D.8** — Wire everything into the server
 
   Update `backend/cmd/server/main.go` dependency construction:
   ```go
@@ -1301,7 +1301,7 @@ sequenceDiagram
 
 ### Steps
 
-- [ ] **2E.1** — Create auth context + hook — `frontend/src/lib/auth-context.tsx`
+- [x]**2E.1** — Create auth context + hook — `frontend/src/lib/auth-context.tsx`
 
   Replaces NextAuth's `SessionProvider` + `useSession`. Provides auth state to client components.
 
@@ -1423,7 +1423,7 @@ sequenceDiagram
 
   **How much simpler this is vs NextAuth:** No `signIn('resend', {...})`, no `signIn('google', {...})`, no provider configuration, no session token management. Just fetch calls and redirects.
 
-- [ ] **2E.2** — Update root layout — `frontend/src/app/layout.tsx`
+- [x]**2E.2** — Update root layout — `frontend/src/app/layout.tsx`
 
   Wrap with `AuthProvider`:
   ```typescript
@@ -1443,7 +1443,7 @@ sequenceDiagram
   }
   ```
 
-- [ ] **2E.3** — Create Next.js middleware — `frontend/src/middleware.ts`
+- [x]**2E.3** — Create Next.js middleware — `frontend/src/middleware.ts`
 
   Runs on the Edge Runtime before every page request. Handles route protection and onboarding-aware redirects.
 
@@ -1512,7 +1512,7 @@ sequenceDiagram
   | 2. Go backend | Onboarding gate middleware | Checks DB `onboarded` flag, returns 403 | Authoritative server-side gate |
   | 3. Frontend API client | `api.ts` | On 403, redirects to `/onboarding` | Fallback for stale JWT |
 
-- [ ] **2E.4** — Create API client — `frontend/src/lib/api.ts`
+- [x]**2E.4** — Create API client — `frontend/src/lib/api.ts`
 
   ```typescript
   // frontend/src/lib/api.ts
@@ -1579,7 +1579,7 @@ sequenceDiagram
 
   **Key simplification vs old plan:** No manual `Authorization: Bearer` header injection. Just `credentials: 'include'` — the browser sends the cookie automatically. Zero token management in frontend code.
 
-- [ ] **2E.5** — Create placeholder dashboard page — `frontend/src/app/dashboard/page.tsx`
+- [x]**2E.5** — Create placeholder dashboard page — `frontend/src/app/dashboard/page.tsx`
 
   ```typescript
   'use client';
@@ -1609,7 +1609,7 @@ sequenceDiagram
 
   **Placeholder** — replaced in Phase 6 with the real dashboard (S10).
 
-- [ ] **2E.6** — Create placeholder onboarding page — `frontend/src/app/onboarding/page.tsx`
+- [x]**2E.6** — Create placeholder onboarding page — `frontend/src/app/onboarding/page.tsx`
 
   ```typescript
   'use client';
@@ -1637,7 +1637,7 @@ sequenceDiagram
 
   **Important for Phase 3:** After completing onboarding (`POST /v1/users/me/onboarding`), the frontend must call `refresh()` from the `useAuth()` hook to re-fetch session state. The Go backend will return the updated `onboarded: true` from the session endpoint. The JWT cookie also needs to be re-minted — the `CompleteOnboarding` handler should set a fresh cookie with `onboarded: true`.
 
-- [ ] **2E.7** — Update env files
+- [x]**2E.7** — Update env files
 
   **`frontend/.env.example`:**
   ```env
@@ -1691,7 +1691,7 @@ sequenceDiagram
 
 ### Steps
 
-- [ ] **2F.1** — Create `backend/internal/store/postgres/audit_store.go` (AuditStore)
+- [x]**2F.1** — Create `backend/internal/store/postgres/audit_store.go` (AuditStore)
 
   ```go
   type AuditStore interface {
@@ -1716,7 +1716,7 @@ sequenceDiagram
 
   The `audit_log` table already exists from Phase 1 migration. No new migration needed.
 
-- [ ] **2F.2** — Add audit logging to auth handlers
+- [x]**2F.2** — Add audit logging to auth handlers
 
   Auth handlers log **auth events** — not middleware:
   - **Successful login** (magic link or OAuth): `action: "auth.login"`, `metadata: { "provider": "magic_link" | "google" | "github" }`
@@ -1727,7 +1727,7 @@ sequenceDiagram
 
   **Note:** Audit logging should be **fire-and-forget** — don't fail the request if audit insert fails. Log the failure with slog and continue.
 
-- [ ] **2F.3** — Add audit logging to user handlers
+- [x]**2F.3** — Add audit logging to user handlers
 
   Log events in user handlers:
   - **Onboarding complete**: `action: "user.onboarding_complete"` in `CompleteOnboarding` handler
@@ -1735,7 +1735,7 @@ sequenceDiagram
 
   These fire after successful operations.
 
-- [ ] **2F.4** — Add audit logging to auth middleware (denied requests only)
+- [x]**2F.4** — Add audit logging to auth middleware (denied requests only)
 
   The auth middleware logs **denial events only**:
   - **Auth denied** (invalid/expired token): `action: "auth.request_denied"`, `metadata: { "reason": "invalid_token" | "expired" | "missing" }`
@@ -1749,7 +1749,7 @@ sequenceDiagram
 
 ### Steps
 
-- [ ] **2G.1** — Write email encryption unit tests — `backend/internal/crypto/email_test.go`
+- [x]**2G.1** — Write email encryption unit tests — `backend/internal/crypto/email_test.go`
 
   Test cases:
   | Test | Description |
@@ -1762,7 +1762,7 @@ sequenceDiagram
   | Tampered ciphertext | Modified ciphertext → decrypt fails |
   | Email normalization | `User@Example.COM` normalizes to `user@example.com` |
 
-- [ ] **2G.2** — Write JWT + cookie unit tests — `backend/internal/auth/token_test.go`
+- [x]**2G.2** — Write JWT + cookie unit tests — `backend/internal/auth/token_test.go`
 
   Test cases:
   | Test | Description |
@@ -1775,7 +1775,7 @@ sequenceDiagram
   | SetSessionCookie | Verify cookie attributes (HttpOnly, SameSite, etc.) |
   | ClearSessionCookie | Verify Max-Age=0 |
 
-- [ ] **2G.3** — Write auth middleware unit tests — `backend/internal/middleware/auth_test.go`
+- [x]**2G.3** — Write auth middleware unit tests — `backend/internal/middleware/auth_test.go`
 
   Test cases:
   | Test | Input | Expected |
@@ -1795,7 +1795,7 @@ sequenceDiagram
   - Set cookie on test request with `req.AddCookie()`
   - No database needed
 
-- [ ] **2G.4** — Write auth handler unit tests — `backend/internal/handler/auth_test.go`
+- [x]**2G.4** — Write auth handler unit tests — `backend/internal/handler/auth_test.go`
 
   Test cases:
   | Test | Description |
@@ -1815,7 +1815,7 @@ sequenceDiagram
 
   **Implementation:** Mock stores and services. Use `httptest.NewRecorder`. Verify Set-Cookie headers and redirect URLs.
 
-- [ ] **2G.5** — Write user store integration tests — `backend/internal/store/postgres/user_store_test.go`
+- [x]**2G.5** — Write user store integration tests — `backend/internal/store/postgres/user_store_test.go`
 
   Test cases:
   | Test | Description |
@@ -1838,7 +1838,7 @@ sequenceDiagram
   - Fresh user per test (unique ID)
   - Guard with `testing.Short()`
 
-- [ ] **2G.6** — Write token store + OAuth store integration tests
+- [x]**2G.6** — Write token store + OAuth store integration tests
 
   Token store tests:
   | Test | Description |
@@ -1856,7 +1856,7 @@ sequenceDiagram
   | FindUserByProvider not found | Unknown provider → not found |
   | LinkAccount idempotent | Double-link → no error (ON CONFLICT) |
 
-- [ ] **2G.7** — Write user service unit tests — `backend/internal/service/user_service_test.go`
+- [x]**2G.7** — Write user service unit tests — `backend/internal/service/user_service_test.go`
 
   Test cases:
   | Test | Description |
@@ -1871,7 +1871,7 @@ sequenceDiagram
 
   **Implementation:** Mock `UserStore` interface, real `EmailEncryptor` with test key.
 
-- [ ] **2G.8** — Write frontend auth component tests
+- [x]**2G.8** — Write frontend auth component tests
 
   **Sign-in page tests:**
   | Test | Description |
@@ -1901,7 +1901,7 @@ sequenceDiagram
   - Mock `fetch` for API calls
   - Mock `next/navigation` (`useRouter`, `useSearchParams`)
 
-- [ ] **2G.9** — End-to-end verification (manual)
+- [ ] **2G.9** — End-to-end verification (manual) *(requires live Resend + OAuth credentials — not run in CI)*
 
   1. **Magic link flow:**
      - `make dev` → visit `http://localhost:3000`

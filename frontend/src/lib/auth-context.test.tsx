@@ -25,7 +25,10 @@ afterEach(() => {
 describe('AuthProvider', () => {
   it('starts in loading state', () => {
     // Fetch never resolves — loading stays true
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
     render(
       <AuthProvider>
         <AuthConsumer />

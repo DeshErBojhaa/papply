@@ -60,9 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   return (
-    <AuthContext.Provider
-      value={{ user, isAuthenticated: !!user, isLoading, onboarded, refresh }}
-    >
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, onboarded, refresh }}>
       {children}
     </AuthContext.Provider>
   );

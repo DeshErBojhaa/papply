@@ -106,10 +106,12 @@ func TestUserStore_Update(t *testing.T) {
 	}
 
 	updated, err := store.Update(ctx, &domain.User{
-		ID:     "u3",
-		Name:   "Alice",
-		Region: "EU",
-		Skills: []string{"Go", "SQL"},
+		ID:             "u3",
+		Name:           "Alice",
+		Region:         "EU",
+		Skills:         []string{"Go", "SQL"},
+		RemotePref:     "remote_only",
+		EmploymentPref: "full_time",
 	})
 	if err != nil {
 		t.Fatalf("Update: %v", err)
