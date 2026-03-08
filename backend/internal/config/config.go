@@ -33,18 +33,19 @@ type Config struct {
 	R2Bucket    string
 
 	// Auth
-	JWTSecret   string
-	NextAuthURL string
+	JWTSecret          string
+	ResendAPIKey       string
+	EmailEncryptionKey string
+
+	// OAuth (optional — magic link works without these)
+	GoogleClientID     string
+	GoogleClientSecret string
+	GithubClientID     string
+	GithubClientSecret string
 
 	// AI Providers (Phase 3+)
 	AnthropicAPIKey string
 	OpenAIAPIKey    string
-
-	// Email (Phase 2+)
-	ResendAPIKey string
-
-	// Encryption
-	EmailEncryptionKey string
 }
 
 // Load reads configuration from environment variables and validates it.
@@ -66,11 +67,14 @@ func Load() (*Config, error) {
 		R2SecretKey:        os.Getenv("R2_SECRET_KEY"),
 		R2Bucket:           getEnvStr("R2_BUCKET", "apply-files"),
 		JWTSecret:          os.Getenv("JWT_SECRET"),
-		NextAuthURL:        os.Getenv("NEXTAUTH_URL"),
-		AnthropicAPIKey:    os.Getenv("ANTHROPIC_API_KEY"),
-		OpenAIAPIKey:       os.Getenv("OPENAI_API_KEY"),
 		ResendAPIKey:       os.Getenv("RESEND_API_KEY"),
 		EmailEncryptionKey: os.Getenv("EMAIL_ENCRYPTION_KEY"),
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GithubClientID:     os.Getenv("GITHUB_CLIENT_ID"),
+		GithubClientSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
+		AnthropicAPIKey:    os.Getenv("ANTHROPIC_API_KEY"),
+		OpenAIAPIKey:       os.Getenv("OPENAI_API_KEY"),
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -100,6 +104,16 @@ func (c *Config) IsProduction() bool {
 	return c.Environment == "production"
 }
 
+// GoogleOAuthConfigured returns true if Google OAuth credentials are set.
+func (c *Config) GoogleOAuthConfigured() bool {
+	return c.GoogleClientID != "" && c.GoogleClientSecret != ""
+}
+
+// GithubOAuthConfigured returns true if GitHub OAuth credentials are set.
+func (c *Config) GithubOAuthConfigured() bool {
+	return c.GithubClientID != "" && c.GithubClientSecret != ""
+}
+
 func (c *Config) validate() error {
 	var errs []string
 
@@ -116,8 +130,11 @@ func (c *Config) validate() error {
 	if c.JWTSecret == "" {
 		errs = append(errs, "JWT_SECRET is required")
 	}
-	if c.NextAuthURL == "" {
-		errs = append(errs, "NEXTAUTH_URL is required")
+	if c.ResendAPIKey == "" {
+		errs = append(errs, "RESEND_API_KEY is required")
+	}
+	if c.EmailEncryptionKey == "" {
+		errs = append(errs, "EMAIL_ENCRYPTION_KEY is required")
 	}
 
 	// Port range
