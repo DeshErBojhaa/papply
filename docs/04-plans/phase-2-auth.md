@@ -2024,20 +2024,6 @@ sequenceDiagram
 
 ---
 
-## Design Docs to Update
-
-The following docs reference NextAuth.js and should be updated for consistency after Phase 2 implementation:
-
-| Doc | What to Change |
-|-----|---------------|
-| `docs/03-tech_design/backend/api.md` | Auth endpoints (replace NextAuth session exchange with Go auth endpoints), JWT middleware reads cookie not Bearer header |
-| `docs/03-tech_design/backend/architecture.md` | Middleware stack description (auth reads cookie, not header) |
-| `docs/03-tech_design/frontend/architecture.md` | Remove NextAuth config section, update API client (credentials: include), update auth context |
-| `docs/03-tech_design/overview.md` | Auth flow sequence diagram (Go issues token, single cookie) |
-| `docs/02-product_spec/06-business-rules-and-constraints.md` | AUTH-06: change "NextAuth.js v5" to "Go backend JWT in HttpOnly cookie" |
-
----
-
 ## Acceptance Criteria
 
 Phase 2 is complete when ALL of the following are true:
