@@ -8,14 +8,12 @@ export function Hero() {
       </div>
 
       <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-        Stop applying.{' '}
-        <span className="text-primary">Start getting hired.</span>
+        Stop applying. <span className="text-primary">Start getting hired.</span>
       </h1>
 
       <p className="max-w-xl text-lg text-muted-foreground">
-        AI-powered job discovery and application assistant. Find the right roles,
-        write better cover letters, and apply faster — all with your approval at
-        every step.
+        AI-powered job discovery and application assistant. Find the right roles, write better cover
+        letters, and apply faster — all with your approval at every step.
       </p>
 
       <div className="flex flex-col gap-3 sm:flex-row">

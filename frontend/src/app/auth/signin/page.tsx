@@ -70,12 +70,8 @@ export default function SignInPage() {
               autoComplete="email"
               {...register('email')}
             />
-            {errors.email && (
-              <p className="text-sm text-destructive">{errors.email.message}</p>
-            )}
-            {apiError && (
-              <p className="text-sm text-destructive">{apiError}</p>
-            )}
+            {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+            {apiError && <p className="text-sm text-destructive">{apiError}</p>}
           </div>
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>

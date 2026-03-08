@@ -63,16 +63,9 @@ function VerifyEmailContent() {
         </p>
 
         {resendSent && <p className="text-sm text-green-600">Email resent!</p>}
-        {resendError && (
-          <p className="text-sm text-destructive">{resendError}</p>
-        )}
+        {resendError && <p className="text-sm text-destructive">{resendError}</p>}
 
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={handleResend}
-          disabled={cooldown > 0}
-        >
+        <Button variant="outline" className="w-full" onClick={handleResend} disabled={cooldown > 0}>
           {cooldown > 0 ? `Resend Email (${cooldown}s)` : 'Resend Email'}
         </Button>
 
