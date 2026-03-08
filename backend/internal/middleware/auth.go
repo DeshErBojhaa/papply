@@ -11,7 +11,10 @@ import (
 // contextKey is an unexported type to prevent context key collisions.
 type contextKey string
 
-const userIDKey contextKey = "user_id"
+const (
+	userIDKey    contextKey = "user_id"
+	onboardedKey contextKey = "onboarded"
+)
 
 // UserIDFromContext extracts the authenticated user ID from the request context.
 func UserIDFromContext(ctx context.Context) (string, bool) {
@@ -19,7 +22,13 @@ func UserIDFromContext(ctx context.Context) (string, bool) {
 	return id, ok
 }
 
-// AuthMiddleware validates the JWT session cookie and injects user_id into context.
+// OnboardedFromContext extracts the onboarded flag stored by AuthMiddleware from JWT claims.
+func OnboardedFromContext(ctx context.Context) bool {
+	v, _ := ctx.Value(onboardedKey).(bool)
+	return v
+}
+
+// AuthMiddleware validates the JWT session cookie and injects user_id and onboarded into context.
 func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -36,6 +45,7 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 			}
 
 			ctx := context.WithValue(r.Context(), userIDKey, claims.Subject)
+			ctx = context.WithValue(ctx, onboardedKey, claims.Onboarded)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

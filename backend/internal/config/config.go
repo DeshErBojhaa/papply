@@ -19,6 +19,7 @@ type Config struct {
 	LogLevel        string
 	ShutdownTimeout int
 	FrontendURL     string
+	BackendURL      string // Optional: override auto-derived backend URL (required in staging/production)
 
 	// Database
 	DatabaseURL string
@@ -60,6 +61,7 @@ func Load() (*Config, error) {
 		LogLevel:           getEnvStr("LOG_LEVEL", "info"),
 		ShutdownTimeout:    getEnvInt("SHUTDOWN_TIMEOUT", 30),
 		FrontendURL:        os.Getenv("FRONTEND_URL"),
+		BackendURL:         os.Getenv("BACKEND_URL"),
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		RedisURL:           os.Getenv("REDIS_URL"),
 		R2Endpoint:         os.Getenv("R2_ENDPOINT"),

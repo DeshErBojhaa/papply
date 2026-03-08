@@ -29,7 +29,7 @@ func buildUserHandler(t *testing.T, userStore postgres.UserStore) (*UserHandler,
 		t.Fatalf("NewEmailEncryptor: %v", err)
 	}
 	svc := service.NewUserService(userStore, enc)
-	h := NewUserHandler(svc, &authMockAuditStore{})
+	h := NewUserHandler(svc, &authMockAuditStore{}, userHandlerTestJWTSecret, false)
 	return h, svc
 }
 

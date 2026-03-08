@@ -28,6 +28,10 @@ const (
 	oauthStateTTL = 10 * time.Minute
 )
 
+// oauthHTTPClient is used for fetching user info from OAuth providers.
+// A 10s timeout prevents goroutine leaks if Google/GitHub is slow or unresponsive.
+var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 // AuthHandler handles all authentication endpoints.
 type AuthHandler struct {
 	tokenStore   postgres.TokenStore
@@ -401,7 +405,7 @@ func fetchGoogleUserInfo(ctx context.Context, accessToken string) (*googleUserIn
 		"https://www.googleapis.com/oauth2/v2/userinfo", nil)
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +439,7 @@ func fetchGithubUserInfo(ctx context.Context, accessToken string) (githubID, pri
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		req.Header.Set("Authorization", "Bearer "+accessToken)
 		req.Header.Set("Accept", "application/vnd.github+json")
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := oauthHTTPClient.Do(req)
 		if err != nil {
 			return nil, err
 		}
@@ -457,11 +461,8 @@ func fetchGithubUserInfo(ctx context.Context, accessToken string) (githubID, pri
 	}
 	githubID = fmt.Sprintf("%d", user.ID)
 
-	// Use public email if available
-	if user.Email != "" {
-		return githubID, user.Email, nil
-	}
-
+	// Always fetch from the emails endpoint — the public profile email field is not
+	// guaranteed to be verified. Only the emails API marks primary+verified status.
 	// Fetch verified primary email from emails endpoint
 	emailBody, err := do("https://api.github.com/user/emails")
 	if err != nil {

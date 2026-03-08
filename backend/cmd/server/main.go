@@ -90,7 +90,7 @@ func run() error {
 	emailSender := email.NewSender(cfg.ResendAPIKey, "Apply <noreply@apply.app>")
 
 	// Handlers
-	userHandler := handler.NewUserHandler(userService, auditStore)
+	userHandler := handler.NewUserHandler(userService, auditStore, cfg.JWTSecret, !cfg.IsDevelopment())
 	authHandler := handler.NewAuthHandler(handler.AuthHandlerConfig{
 		TokenStore:         tokenStore,
 		OAuthStore:         oauthStore,
@@ -114,14 +114,12 @@ func run() error {
 	return nil
 }
 
-// backendURL derives the backend's own base URL from config.
-// In development this is http://localhost:<port>.
+// backendURL returns the backend's own base URL.
+// Always set BACKEND_URL in staging/production — the default only works for local development.
 func backendURL(cfg *config.Config) string {
-	if cfg.IsDevelopment() {
-		return fmt.Sprintf("http://localhost:%d", cfg.Port)
+	if cfg.BackendURL != "" {
+		return cfg.BackendURL
 	}
-	// In production, FRONTEND_URL domain is used with API subdomain convention.
-	// Override by setting BACKEND_URL env var if needed (not in Config yet).
 	return fmt.Sprintf("http://localhost:%d", cfg.Port)
 }
 

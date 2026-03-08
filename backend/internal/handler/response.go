@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -27,11 +28,8 @@ func respondError(w http.ResponseWriter, err error) {
 	code := "internal"
 	message := "An unexpected error occurred"
 
-	// Try to unwrap a DomainError for structured code/message.
-	if de2, ok := err.(*errs.DomainError); ok {
-		de = de2
-	}
-	if de != nil {
+	// Use errors.As so wrapped domain errors (fmt.Errorf("...: %w", errs.ErrNotFound)) are unwrapped correctly.
+	if errors.As(err, &de) {
 		code = de.Code
 		if de.Message != "" {
 			message = de.Message

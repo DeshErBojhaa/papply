@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/DeshErBojhaa/apply/backend/internal/auth"
 	"github.com/DeshErBojhaa/apply/backend/internal/domain"
 	"github.com/DeshErBojhaa/apply/backend/internal/middleware"
 	"github.com/DeshErBojhaa/apply/backend/internal/service"
@@ -14,13 +15,15 @@ import (
 
 // UserHandler handles user profile and onboarding endpoints.
 type UserHandler struct {
-	service    *service.UserService
-	auditStore postgres.AuditStore
+	service      *service.UserService
+	auditStore   postgres.AuditStore
+	jwtSecret    string
+	secureCookie bool
 }
 
 // NewUserHandler creates a UserHandler.
-func NewUserHandler(svc *service.UserService, auditStore postgres.AuditStore) *UserHandler {
-	return &UserHandler{service: svc, auditStore: auditStore}
+func NewUserHandler(svc *service.UserService, auditStore postgres.AuditStore, jwtSecret string, secureCookie bool) *UserHandler {
+	return &UserHandler{service: svc, auditStore: auditStore, jwtSecret: jwtSecret, secureCookie: secureCookie}
 }
 
 // userResponse is the JSON shape returned for user profile endpoints.
@@ -122,6 +125,18 @@ func (h *UserHandler) CompleteOnboarding(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	h.auditFireForget(r, userID, "user.onboarding_complete", "user", userID, nil)
+
+	// Reissue the JWT cookie with onboarded:true so the Next.js middleware reflects the
+	// new state immediately — without this, the frontend cookie still has onboarded:false
+	// and would keep redirecting the user back to /onboarding.
+	if h.jwtSecret != "" {
+		if user, err := h.service.GetProfile(r.Context(), userID); err == nil {
+			if token, err := auth.MintToken(h.jwtSecret, userID, user.Email, true); err == nil {
+				auth.SetSessionCookie(w, token, h.secureCookie)
+			}
+		}
+	}
+
 	respondJSON(w, http.StatusOK, map[string]string{"message": "onboarding complete"})
 }
 

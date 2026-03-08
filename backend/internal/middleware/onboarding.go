@@ -28,7 +28,7 @@ var onboardingAllowlist = map[string]map[string]bool{
 }
 
 // OnboardingGate blocks non-onboarded users from accessing routes outside the allowlist.
-// Must be chained after AuthMiddleware (requires user_id in context).
+// Must be chained after AuthMiddleware (requires user_id and onboarded in context).
 func OnboardingGate(checker OnboardingChecker) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +43,15 @@ func OnboardingGate(checker OnboardingChecker) func(http.Handler) http.Handler {
 				return
 			}
 
+			// Fast path: JWT claims already attest onboarded=true — skip the DB call.
+			// The JWT is re-minted with onboarded:true after CompleteOnboarding, so this
+			// value is reliable for the common case (already onboarded users).
+			if OnboardedFromContext(r.Context()) {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			// Slow path: JWT says not onboarded — verify against DB in case JWT is stale.
 			onboarded, err := checker.IsOnboarded(r.Context(), userID)
 			if err != nil {
 				writeJSONError(w, http.StatusInternalServerError, "internal", "Failed to check user status")
